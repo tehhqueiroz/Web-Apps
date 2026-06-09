@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extrato MercadoPago — Análise de Gastos</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Familjen+Grotesk:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #F5F2EE;
+    --surface:   #FFFFFF;
+    --border:    #E2DDD8;
+    --text:      #1A1612;
+    --muted:     #7A7068;
+    --accent:    #D94F3D;
+    --accent2:   #2A6DD9;
+    --green:     #2A9D5C;
+    --pix:       #7B4FC1;
+    --tag-bg:    #FFF0EE;
+    --tag-text:  #D94F3D;
+    --shadow:    0 2px 16px rgba(0,0,0,0.07);
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0 0 60px;
+  }
+
+  /* ── HERO HEADER ── */
+  header {
+    background: var(--text);
+    color: #fff;
+    padding: 40px 48px 36px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  header h1 {
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  header h1 span { color: #F5A623; }
+  header p { font-size: 0.85rem; color: #aaa; font-family: 'DM Mono', monospace; margin-top: 6px; }
+
+  .upload-btn {
+    background: #F5A623;
+    color: #1A1612;
+    border: none;
+    padding: 13px 26px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .upload-btn:hover { background: #e69500; transform: translateY(-1px); }
+  #file-input { display: none; }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 0;
+  }
+
+  /* ── EMPTY STATE ── */
+  #empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  #empty-state .icon { font-size: 3rem; margin-bottom: 16px; }
+  #empty-state h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; }
+  #empty-state p { color: var(--muted); font-size: 0.9rem; }
+
+  /* ── SUMMARY STRIP ── */
+  #summary-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+  .stat-card .label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'DM Mono', monospace;
+  }
+  .stat-card .value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-family: 'Familjen Grotesk', sans-serif;
+  }
+  .stat-card.red .value  { color: var(--accent); }
+  .stat-card.blue .value { color: var(--accent2); }
+  .stat-card.pix .value  { color: var(--pix); }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title .pill {
+    font-size: 0.7rem;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  .section-title .pill.pix-pill {
+    background: #F0EAFA;
+    color: var(--pix);
+  }
+
+  /* ── CATEGORIES GRID ── */
+  #categories-section { margin-bottom: 48px; }
+  #categories-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .cat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .cat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,0,0,0.1); }
+  .cat-card .cat-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .cat-card .cat-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cat-card .cat-total {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+    font-family: 'Familjen Grotesk', sans-serif;
+  }
+  .cat-card .cat-count {
+    font-size: 0.72rem;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    background: #F5F2EE;
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  /* bar */
+  .cat-bar-wrap { height: 4px; background: #EEE; border-radius: 4px; overflow: hidden; }
+  .cat-bar { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+
+  /* ── PIX TABLE ── */
+  #pix-section { margin-bottom: 48px; }
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  thead th {
+    background: #F5F2EE;
+    padding: 12px 18px;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #FAF8F5; }
+  tbody td { padding: 13px 18px; vertical-align: middle; }
+  .td-date { font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+  .td-dest { font-weight: 600; color: var(--text); }
+  .td-dest small { display: block; font-size: 0.72rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .td-amount {
+    font-family: 'Familjen Grotesk', sans-serif;
+    font-weight: 700;
+    color: var(--pix);
+    text-align: right;
+    white-space: nowrap;
+  }
+  tfoot td {
+    padding: 13px 18px;
+    background: #FAF8F5;
+    border-top: 2px solid var(--border);
+  }
+  tfoot .tf-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-family: 'DM Mono', monospace; }
+  tfoot .tf-total { font-family: 'Familjen Grotesk', sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--pix); text-align: right; }
+
+  /* ── OTHER NEGATIVES ── */
+  #others-section { margin-bottom: 48px; }
+  #others-table .td-amount { color: var(--accent); }
+
+  /* ── HIDDEN ── */
+  .hidden { display: none !important; }
+
+  /* ── FILE DROP HINT ── */
+  .drop-hint {
+    font-size: 0.78rem;
+    color: #aaa;
+    font-family: 'DM Mono', monospace;
+    text-align: center;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Extrato <span>MercadoPago</span></h1>
+    <p id="file-label">Nenhum arquivo carregado</p>
+  </div>
+  <div>
+    <button class="upload-btn" onclick="document.getElementById('file-input').click()">
+      ↑ Importar CSV
+    </button>
+    <input type="file" id="file-input" accept=".csv">
+    <p class="drop-hint">Formato: extrato MercadoPago (.csv)</p>
+  </div>
+</header>
+
+<main>
+  <!-- EMPTY STATE -->
+  <div id="empty-state">
+    <div class="icon">📂</div>
+    <h2>Importe seu extrato para começar</h2>
+    <p>Clique em "Importar CSV" e selecione o arquivo exportado do MercadoPago.</p>
+  </div>
+
+  <!-- DASHBOARD (hidden until data loads) -->
+  <div id="dashboard" class="hidden">
+
+    <!-- SUMMARY -->
+    <div id="summary-strip">
+      <div class="stat-card red">
+        <div class="label">Total saídas</div>
+        <div class="value" id="s-total">—</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="label">Débitos / retenções</div>
+        <div class="value" id="s-debits">—</div>
+      </div>
+      <div class="stat-card pix">
+        <div class="label">Pix enviados</div>
+        <div class="value" id="s-pix">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Outras saídas</div>
+        <div class="value" id="s-others">—</div>
+      </div>
+    </div>
+
+    <!-- CATEGORIES -->
+    <section id="categories-section">
+      <div class="section-title">
+        Débitos e retenções por categoria
+        <span class="pill" id="cat-count-pill">0 lançamentos</span>
+      </div>
+      <div id="categories-grid"></div>
+    </section>
+
+    <!-- PIX -->
+    <section id="pix-section">
+      <div class="section-title">
+        Pix enviados
+        <span class="pill pix-pill" id="pix-count-pill">0 transferências</span>
+      </div>
+      <div class="table-wrap">
+        <table id="pix-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Destinatário</th>
+              <th style="text-align:right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="pix-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" class="tf-label">Total Pix enviados</td>
+              <td class="tf-total" id="pix-total-cell">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- OTHERS -->
+    <section id="others-section">
+      <div class="section-title">
+        Outras saídas não categorizadas
+        <span class="pill" id="others-count-pill">0 lançamentos</span>
+      </div>
+      <div class="table-wrap">
+        <table id="others-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th style="text-align:right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="others-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" class="tf-label">Total outras saídas</td>
+              <td class="tf-total" id="others-total-cell">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+  </div><!-- /#dashboard -->
+</main>
+
+<script>
+// ── CATEGORY DEFINITIONS ──────────────────────────────────────────────
+const CATEGORIES = [
+  { key: 'debito-devolucoes',  label: 'Débito por dívida — Devoluções e reclamações ML',  match: t => t.includes('Débito por dívida Devoluções e reclamações') },
+  { key: 'debito-envio',       label: 'Débito por dívida — Envio do Mercado Livre',         match: t => t.includes('Débito por dívida Envio do Mercado Livre') },
+  { key: 'debito-faturas',     label: 'Débito por dívida — Faturas vencidas ML',             match: t => t.includes('Débito por dívida Faturas vencidas') },
+  { key: 'retido-contesta',    label: 'Dinheiro retido — Contestações abertas',              match: t => t.includes('Dinheiro retido Contestações abertas') },
+  { key: 'retido-reclamacao',  label: 'Dinheiro retido — Reclamações e devoluções',          match: t => t.includes('Dinheiro retido Reclamações e devoluções') },
+  { key: 'linked-store',       label: 'Pagamento — Linked Store Brasil (Nuvemshop)',         match: t => t.includes('LINKED STORE') },
+  { key: 'pgt-ml',             label: 'Pagamento — Mercado Livre / Libre',                   match: t => t.includes('Pagamento Mercado Livre') || t.includes('Pagamento Mercado Libre') },
+];
+
+const PIX_MATCH   = t => t.toLowerCase().includes('pix enviado');
+
+// ── HELPERS ──────────────────────────────────────────────────────────
+function parseBRL(str) {
+  // "−9.000,00" or "-85,00"
+  return parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0;
+}
+
+function fmtBRL(val) {
+  return 'R$ ' + Math.abs(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// ── CSV PARSER ──────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/);
+  // find transaction header row
+  const headerIdx = lines.findIndex(l => l.startsWith('RELEASE_DATE'));
+  if (headerIdx === -1) throw new Error('Formato não reconhecido. Verifique se é um extrato MercadoPago válido.');
+
+  const transactions = [];
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const parts = lines[i].split(';');
+    if (parts.length < 4) continue;
+    const amount = parseBRL(parts[3]);
+    if (isNaN(amount) || amount >= 0) continue; // só negativos
+    transactions.push({
+      date: parts[0].trim(),
+      type: parts[1].trim(),
+      ref:  parts[2].trim(),
+      amount,
+    });
+  }
+  return transactions;
+}
+
+// ── RENDER ──────────────────────────────────────────────────────────
+function render(transactions) {
+  // Classify
+  const catData  = CATEGORIES.map(c => ({ ...c, rows: [] }));
+  const pixRows  = [];
+  const otherRows = [];
+
+  for (const tx of transactions) {
+    const cat = catData.find(c => c.match(tx.type));
+    if (cat) { cat.rows.push(tx); continue; }
+    if (PIX_MATCH(tx.type)) { pixRows.push(tx); continue; }
+    otherRows.push(tx);
+  }
+
+  const catTotal   = catData.reduce((s, c) => s + c.rows.reduce((a, r) => a + r.amount, 0), 0);
+  const pixTotal   = pixRows.reduce((s, r) => s + r.amount, 0);
+  const otherTotal = otherRows.reduce((s, r) => s + r.amount, 0);
+  const grandTotal = transactions.reduce((s, r) => s + r.amount, 0);
+
+  // Summary strip
+  document.getElementById('s-total').textContent   = fmtBRL(grandTotal);
+  document.getElementById('s-debits').textContent  = fmtBRL(catTotal);
+  document.getElementById('s-pix').textContent     = fmtBRL(pixTotal);
+  document.getElementById('s-others').textContent  = fmtBRL(otherTotal);
+
+  // Categories
+  const catTotalAbs = Math.abs(catTotal) || 1;
+  const grid = document.getElementById('categories-grid');
+  grid.innerHTML = '';
+  let catCount = 0;
+  catData.forEach(c => {
+    const total = c.rows.reduce((s, r) => s + r.amount, 0);
+    const pct   = (Math.abs(total) / catTotalAbs * 100).toFixed(1);
+    catCount += c.rows.length;
+    const card = document.createElement('div');
+    card.className = 'cat-card';
+    card.innerHTML = `
+      <div class="cat-name">${c.label}</div>
+      <div class="cat-bar-wrap"><div class="cat-bar" style="width:0%" data-pct="${pct}"></div></div>
+      <div class="cat-bottom">
+        <div class="cat-total">${fmtBRL(total)}</div>
+        <div class="cat-count">${c.rows.length} lançamento${c.rows.length !== 1 ? 's' : ''}</div>
+      </div>`;
+    grid.appendChild(card);
+  });
+  document.getElementById('cat-count-pill').textContent = `${catCount} lançamentos`;
+  // Animate bars after paint
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.cat-bar').forEach(b => {
+      b.style.width = b.dataset.pct + '%';
+    });
+  });
+
+  // Pix table
+  const pixTbody = document.getElementById('pix-tbody');
+  pixTbody.innerHTML = '';
+  pixRows.forEach(r => {
+    // Extract destination name from type string "Pix enviado NomeDaLoja"
+    const dest = r.type.replace(/^Pix enviado\s*/i, '').trim();
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="td-date">${r.date}</td>
+      <td class="td-dest">
+        <span>Pix enviado</span>
+        <small>${dest}</small>
+      </td>
+      <td class="td-amount">${fmtBRL(r.amount)}</td>`;
+    pixTbody.appendChild(tr);
+  });
+  document.getElementById('pix-total-cell').textContent  = fmtBRL(pixTotal);
+  document.getElementById('pix-count-pill').textContent  = `${pixRows.length} transferência${pixRows.length !== 1 ? 's' : ''}`;
+
+  // Others table
+  const othersTbody = document.getElementById('others-tbody');
+  othersTbody.innerHTML = '';
+  otherRows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="td-date">${r.date}</td>
+      <td class="td-dest">${r.type}</td>
+      <td class="td-amount" style="color:var(--accent)">${fmtBRL(r.amount)}</td>`;
+    othersTbody.appendChild(tr);
+  });
+  document.getElementById('others-total-cell').textContent = fmtBRL(otherTotal);
+  document.getElementById('others-count-pill').textContent  = `${otherRows.length} lançamento${otherRows.length !== 1 ? 's' : ''}`;
+
+  // Show dashboard
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+}
+
+// ── FILE INPUT ──────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('file-label').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const txs = parseCSV(ev.target.result);
+      if (txs.length === 0) { alert('Nenhuma saída encontrada no arquivo.'); return; }
+      render(txs);
+    } catch(err) {
+      alert('Erro ao ler o arquivo:\n' + err.message);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = ''; // allow re-upload same file
+});
+</script>
+</body>
+</html>

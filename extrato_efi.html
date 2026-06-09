@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extrato EFÍ — Análise de Gastos</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #F4F6F9;
+  --surface:  #FFFFFF;
+  --border:   #E3E8EF;
+  --text:     #111827;
+  --muted:    #6B7280;
+  --light:    #9CA3AF;
+
+  --red:      #DC2626;
+  --red-bg:   #FEF2F2;
+  --blue:     #1D4ED8;
+  --blue-bg:  #EFF6FF;
+  --green:    #059669;
+  --green-bg: #ECFDF5;
+  --amber:    #D97706;
+  --amber-bg: #FFFBEB;
+  --purple:   #7C3AED;
+  --purple-bg:#F5F3FF;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow:    0 4px 12px rgba(0,0,0,0.08);
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ── HEADER ── */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.header-left h1 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.header-left h1 span { color: var(--blue); }
+.header-left p {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.btn-upload {
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  padding: 10px 22px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.15s;
+}
+.btn-upload:hover { background: #1e40af; }
+#file-input { display: none; }
+
+/* ── LAYOUT ── */
+main {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 32px 20px 60px;
+}
+
+/* ── EMPTY ── */
+#empty-state {
+  text-align: center;
+  padding: 72px 24px;
+  background: var(--surface);
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+}
+#empty-state .ico { font-size: 2.8rem; margin-bottom: 14px; }
+#empty-state h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+#empty-state p  { color: var(--muted); font-size: 0.875rem; }
+
+/* ── SUMMARY CARDS ── */
+#summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 32px;
+}
+.sum-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.sum-card .sc-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.sum-card .sc-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.sum-card.total  .sc-value { color: var(--red); }
+.sum-card.gov    .sc-value { color: var(--blue); }
+.sum-card.pix    .sc-value { color: var(--purple); }
+.sum-card.tarifa .sc-value { color: var(--amber); }
+.sum-card.fatura .sc-value { color: var(--green); }
+
+/* ── SECTION ── */
+.section { margin-bottom: 36px; }
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.section-header h2 {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 20px;
+}
+.badge-red    { background: var(--red-bg);    color: var(--red); }
+.badge-blue   { background: var(--blue-bg);   color: var(--blue); }
+.badge-purple { background: var(--purple-bg); color: var(--purple); }
+.badge-amber  { background: var(--amber-bg);  color: var(--amber); }
+.badge-green  { background: var(--green-bg);  color: var(--green); }
+
+/* ── CARD ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── SINGLE STAT ROW (fatura, total pix) ── */
+.single-stat {
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.single-stat .ss-label { font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+.single-stat .ss-value { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; }
+.single-stat .ss-value.green  { color: var(--green); }
+.single-stat .ss-value.red    { color: var(--red); }
+
+/* ── TABLE ── */
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+thead th {
+  background: #F9FAFB;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 18px;
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+thead th.right { text-align: right; }
+tbody tr { border-bottom: 1px solid #F3F4F6; transition: background 0.1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: #FAFAFA; }
+td { padding: 12px 18px; vertical-align: middle; }
+td.td-date { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+td.td-name { font-weight: 600; }
+td.td-sub  { font-size: 0.78rem; color: var(--light); margin-top: 1px; }
+td.td-amount { text-align: right; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+td.td-amount.red    { color: var(--red); }
+td.td-amount.purple { color: var(--purple); }
+td.td-amount.amber  { color: var(--amber); }
+td.td-amount.blue   { color: var(--blue); }
+
+tfoot td {
+  padding: 12px 18px;
+  background: #F9FAFB;
+  border-top: 2px solid var(--border);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+tfoot .tf-right { text-align: right; }
+
+/* ── GOV — summary bar ── */
+.gov-summary {
+  padding: 0 24px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-top: 18px;
+  flex-wrap: wrap;
+}
+.gov-summary .gs-label { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.gov-summary .gs-val   { font-size: 1.35rem; font-weight: 800; color: var(--blue); letter-spacing: -0.02em; }
+.gov-summary .gs-count { font-size: 0.78rem; color: var(--light); }
+
+/* Pix grouped cards */
+.pix-group {
+  border-bottom: 1px solid #F3F4F6;
+}
+.pix-group:last-child { border-bottom: none; }
+.pix-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  transition: background 0.1s;
+  gap: 12px;
+}
+.pix-group-header:hover { background: #FAFAFA; }
+.pix-group-header .pg-name { font-weight: 700; font-size: 0.9rem; flex: 1; }
+.pix-group-header .pg-meta { display: flex; align-items: center; gap: 12px; }
+.pix-group-header .pg-total { font-weight: 800; color: var(--purple); font-size: 0.95rem; }
+.pix-group-header .pg-count { font-size: 0.72rem; color: var(--light); background: #F3F4F6; padding: 2px 8px; border-radius: 20px; }
+.pix-group-header .pg-arrow { color: var(--light); font-size: 0.75rem; transition: transform 0.2s; }
+.pix-group-header.open .pg-arrow { transform: rotate(180deg); }
+
+.pix-rows { display: none; }
+.pix-rows.open { display: table-row-group; }
+.pix-rows td { background: #FAFBFC; font-size: 0.83rem; }
+
+/* ── HIDDEN ── */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Extrato <span>EFÍ</span> — Análise de Gastos</h1>
+    <p id="file-name-label">Nenhum arquivo carregado</p>
+  </div>
+  <button class="btn-upload" onclick="document.getElementById('file-input').click()">
+    ↑ Importar CSV
+  </button>
+  <input type="file" id="file-input" accept=".csv">
+</header>
+
+<main>
+  <div id="empty-state">
+    <div class="ico">📂</div>
+    <h2>Importe seu extrato para visualizar</h2>
+    <p>Clique em "Importar CSV" e selecione o arquivo exportado do banco EFÍ.</p>
+  </div>
+
+  <div id="dashboard" class="hidden">
+
+    <!-- SUMMARY -->
+    <div id="summary">
+      <div class="sum-card total">
+        <div class="sc-label">Total saídas</div>
+        <div class="sc-value" id="s-total">—</div>
+      </div>
+      <div class="sum-card gov">
+        <div class="sc-label">Órgãos governamentais</div>
+        <div class="sc-value" id="s-gov">—</div>
+      </div>
+      <div class="sum-card pix">
+        <div class="sc-label">Pix enviados</div>
+        <div class="sc-value" id="s-pix">—</div>
+      </div>
+      <div class="sum-card tarifa">
+        <div class="sc-label">Tarifas</div>
+        <div class="sc-value" id="s-tarifa">—</div>
+      </div>
+      <div class="sum-card fatura">
+        <div class="sc-label">Fatura cartão</div>
+        <div class="sc-value" id="s-fatura">—</div>
+      </div>
+    </div>
+
+    <!-- FATURA CARTÃO -->
+    <div class="section" id="sec-fatura">
+      <div class="section-header">
+        <h2>Pagamento de Fatura — Cartão de Crédito</h2>
+        <span class="badge badge-green" id="badge-fatura">0 lançamento</span>
+      </div>
+      <div class="card">
+        <table id="fatura-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th class="right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="fatura-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" style="color:var(--muted);font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em">Total</td>
+              <td class="tf-right" id="fatura-total-td" style="color:var(--green)">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- ÓRGÃOS GOVERNAMENTAIS -->
+    <div class="section">
+      <div class="section-header">
+        <h2>Pagamentos — Órgãos Governamentais</h2>
+        <span class="badge badge-blue" id="badge-gov">0 lançamentos</span>
+      </div>
+      <div class="card">
+        <div class="single-stat">
+          <div>
+            <div class="ss-label">Total pago via código de barras</div>
+            <div style="font-size:.78rem;color:var(--light);margin-top:3px" id="gov-count-label"></div>
+          </div>
+          <div class="ss-value blue" id="gov-total-big">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PIX ENVIADOS -->
+    <div class="section">
+      <div class="section-header">
+        <h2>Pix enviados via chave</h2>
+        <span class="badge badge-purple" id="badge-pix">0 transferências</span>
+      </div>
+      <div class="card">
+        <table id="pix-table">
+          <thead>
+            <tr>
+              <th>Destinatário</th>
+              <th>Qtd</th>
+              <th class="right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="pix-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" style="color:var(--muted);font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em">Total Pix enviados</td>
+              <td class="tf-right" id="pix-total-td" style="color:var(--purple)">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- TARIFAS -->
+    <div class="section">
+      <div class="section-header">
+        <h2>Tarifas</h2>
+        <span class="badge badge-amber" id="badge-tarifa">0 lançamentos</span>
+      </div>
+      <div class="card">
+        <div class="single-stat">
+          <div>
+            <div class="ss-label">Total em tarifas cobradas</div>
+            <div style="font-size:.78rem;color:var(--light);margin-top:3px" id="tarifa-count-label"></div>
+          </div>
+          <div class="ss-value amber" id="tarifa-total-big">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OUTRAS SAÍDAS -->
+    <div class="section" id="sec-others">
+      <div class="section-header">
+        <h2>Outras saídas</h2>
+        <span class="badge badge-red" id="badge-others">0 lançamentos</span>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th class="right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="others-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" style="color:var(--muted);font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em">Total</td>
+              <td class="tf-right" id="others-total-td" style="color:var(--red)">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /#dashboard -->
+</main>
+
+<script>
+// ─── HELPERS ──────────────────────────────────────────────────────────
+function parseBRL(s) {
+  return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+}
+function fmtBRL(v) {
+  return 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function plural(n, s, p) { return n === 1 ? `${n} ${s}` : `${n} ${p}`; }
+
+// ─── CATEGORY MATCHERS ────────────────────────────────────────────────
+const isFatura  = t => t.includes('fatura') && t.includes('cartão');
+const isGov     = t => t.includes('Órgãos Governamentais') || t.includes('orgaos governamentais');
+const isPix     = t => /pix enviado via chave/i.test(t);
+const isTarifa  = t => /^tarifa/i.test(t);
+
+// ─── CSV PARSER ───────────────────────────────────────────────────────
+function parseCSV(text) {
+  // Remove BOM
+  text = text.replace(/^\uFEFF/, '');
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  // Skip header row
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    // Parse semicolon-delimited, quoted fields
+    const parts = lines[i].split(';').map(p => p.replace(/^"|"$/g, '').trim());
+    if (parts.length < 4) continue;
+    const amount = parseBRL(parts[3]);
+    if (isNaN(amount) || amount >= 0) continue;
+    rows.push({ tipo: parts[0], proto: parts[1], date: parts[2], amount });
+  }
+  return rows;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────
+function render(rows) {
+  const fatura  = [], gov = [], pix = [], tarifa = [], others = [];
+
+  for (const r of rows) {
+    const t = r.tipo;
+    if (isFatura(t))      { fatura.push(r);  continue; }
+    if (isGov(t))         { gov.push(r);     continue; }
+    if (isPix(t))         { pix.push(r);     continue; }
+    if (isTarifa(t))      { tarifa.push(r);  continue; }
+    others.push(r);
+  }
+
+  const sum = arr => arr.reduce((s, r) => s + r.amount, 0);
+  const totFatura = sum(fatura), totGov = sum(gov), totPix = sum(pix),
+        totTarifa = sum(tarifa), totOthers = sum(others);
+  const grandTotal = sum(rows);
+
+  // Summary
+  document.getElementById('s-total').textContent  = fmtBRL(grandTotal);
+  document.getElementById('s-gov').textContent    = fmtBRL(totGov);
+  document.getElementById('s-pix').textContent    = fmtBRL(totPix);
+  document.getElementById('s-tarifa').textContent = fmtBRL(totTarifa);
+  document.getElementById('s-fatura').textContent = fmtBRL(totFatura);
+
+  // ── FATURA ──
+  document.getElementById('badge-fatura').textContent = plural(fatura.length, 'lançamento', 'lançamentos');
+  const ftbody = document.getElementById('fatura-tbody');
+  ftbody.innerHTML = '';
+  fatura.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="td-date">${r.date}</td><td class="td-name">${r.tipo}</td><td class="td-amount green">${fmtBRL(r.amount)}</td>`;
+    ftbody.appendChild(tr);
+  });
+  document.getElementById('fatura-total-td').textContent = fmtBRL(totFatura);
+
+  // ── GOV ──
+  document.getElementById('badge-gov').textContent      = plural(gov.length, 'lançamento', 'lançamentos');
+  document.getElementById('gov-count-label').textContent = plural(gov.length, 'lançamento via código de barras', 'lançamentos via código de barras');
+  document.getElementById('gov-total-big').textContent   = fmtBRL(totGov);
+
+  // ── PIX — grouped by person ──
+  document.getElementById('badge-pix').textContent = plural(pix.length, 'transferência', 'transferências');
+  const pixByPerson = {};
+  pix.forEach(r => {
+    const name = r.tipo.replace(/^pix enviado via chave\s*[•·]\s*/i, '').trim();
+    if (!pixByPerson[name]) pixByPerson[name] = [];
+    pixByPerson[name].push(r);
+  });
+
+  const pixtbody = document.getElementById('pix-tbody');
+  pixtbody.innerHTML = '';
+
+  Object.entries(pixByPerson).sort((a, b) => {
+    const sa = a[1].reduce((s,r)=>s+r.amount,0);
+    const sb = b[1].reduce((s,r)=>s+r.amount,0);
+    return sa - sb; // most negative first
+  }).forEach(([name, entries]) => {
+    const total = entries.reduce((s,r)=>s+r.amount,0);
+    const groupId = 'pg-' + Math.random().toString(36).slice(2);
+
+    // Summary row (clickable if multiple)
+    const headerTr = document.createElement('tr');
+    headerTr.className = 'pix-group';
+    headerTr.style.cursor = entries.length > 1 ? 'pointer' : 'default';
+    headerTr.innerHTML = `
+      <td class="td-name" style="padding:13px 18px;font-weight:700">${name}</td>
+      <td style="padding:13px 18px;color:var(--light);font-size:0.8rem">${entries.length}x</td>
+      <td class="td-amount purple" style="padding:13px 18px">${fmtBRL(total)}</td>`;
+
+    if (entries.length > 1) {
+      headerTr.addEventListener('click', () => {
+        const detail = document.getElementById(groupId);
+        if (detail) detail.classList.toggle('hidden');
+      });
+
+      pixtbody.appendChild(headerTr);
+
+      // Detail rows
+      const detailWrap = document.createElement('tbody');
+      detailWrap.id = groupId;
+      detailWrap.classList.add('hidden');
+      entries.forEach(e => {
+        const dtr = document.createElement('tr');
+        dtr.style.background = '#FAFBFC';
+        dtr.innerHTML = `
+          <td style="padding:9px 18px 9px 36px;font-size:.8rem;color:var(--muted)" colspan="2">↳ ${e.date}</td>
+          <td style="padding:9px 18px;text-align:right;font-size:.83rem;font-weight:600;color:var(--purple)">${fmtBRL(e.amount)}</td>`;
+        detailWrap.appendChild(dtr);
+      });
+      // Insert after header row - we'll add it right after this tr
+      pixtbody.appendChild(detailWrap);
+    } else {
+      pixtbody.appendChild(headerTr);
+    }
+  });
+
+  document.getElementById('pix-total-td').textContent = fmtBRL(totPix);
+
+  // ── TARIFAS ──
+  document.getElementById('badge-tarifa').textContent = plural(tarifa.length, 'lançamento', 'lançamentos');
+  document.getElementById('tarifa-count-label').textContent = plural(tarifa.length, 'cobrança no período', 'cobranças no período');
+  document.getElementById('tarifa-total-big').textContent = fmtBRL(totTarifa);
+
+  // ── OUTRAS ──
+  document.getElementById('badge-others').textContent = plural(others.length, 'lançamento', 'lançamentos');
+  const otbody = document.getElementById('others-tbody');
+  otbody.innerHTML = '';
+  others.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="td-date">${r.date}</td><td style="font-size:.83rem">${r.tipo}</td><td class="td-amount red">${fmtBRL(r.amount)}</td>`;
+    otbody.appendChild(tr);
+  });
+  document.getElementById('others-total-td').textContent = fmtBRL(totOthers);
+  document.getElementById('sec-others').classList.toggle('hidden', others.length === 0);
+
+  // Show dashboard
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+}
+
+// ─── FILE INPUT ───────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('file-name-label').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const rows = parseCSV(ev.target.result);
+      if (!rows.length) { alert('Nenhuma saída encontrada no arquivo.'); return; }
+      render(rows);
+    } catch(err) {
+      alert('Erro ao ler o arquivo:\n' + err.message);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transtore Tape · Full BR</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f4f5f7;--surface:#ffffff;--surface2:#f0f1f4;--border:#dde0e8;
+  --blue:#1a5fa8;--blue-dim:rgba(26,95,168,0.08);--blue-glow:rgba(26,95,168,0.18);
+  --text:#1a1d27;--muted:#7a80a0;--dim:#44495e;
+  --green:#16a34a;--green-dim:rgba(22,163,74,0.08);
+  --amber:#b45309;--red:#dc2626;
+  --bege:#b8913e;--marrom-c:#8a5c35;--marrom-e:#5c3318;--preto:#444440;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;min-height:100vh;}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px;}
+
+header{padding:28px 0 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;}
+.logo{width:42px;height:42px;background:var(--blue);border-radius:10px;display:grid;place-items:center;
+  font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:#fff;
+  box-shadow:0 0 20px var(--blue-glow);flex-shrink:0;}
+header h1{font-size:18px;font-weight:700;letter-spacing:-.3px;color:var(--text);}
+header h1 em{color:var(--blue);font-style:normal;}
+header p{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:3px;}
+.badge{margin-left:auto;background:var(--blue-dim);border:1px solid rgba(26,95,168,.25);
+  color:var(--blue);font-size:10px;font-family:'Space Mono',monospace;padding:5px 12px;border-radius:20px;white-space:nowrap;}
+
+.upload-section{padding:28px 0 0;}
+.drop-zone{border:1.5px dashed var(--border);border-radius:14px;padding:36px 24px;text-align:center;
+  cursor:pointer;transition:all .22s;background:var(--surface);position:relative;overflow:hidden;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--blue);background:var(--blue-dim);
+  transform:translateY(-2px);box-shadow:0 8px 24px var(--blue-glow);}
+.drop-zone.loaded{border-color:var(--green);background:var(--green-dim);border-style:solid;}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dz-icon{font-size:28px;display:block;margin-bottom:10px;transition:transform .2s;}
+.drop-zone:hover .dz-icon{transform:scale(1.15);}
+.dz-label{font-size:14px;font-weight:600;color:var(--dim);margin-bottom:4px;}
+.dz-sub{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;}
+.dz-fname{display:none;font-size:11px;font-family:'Space Mono',monospace;color:var(--green);margin-top:6px;word-break:break-all;}
+.drop-zone.loaded .dz-label{color:var(--green);}
+.drop-zone.loaded .dz-fname{display:block;}
+.drop-zone.loaded .dz-sub{display:none;}
+
+.btn-run{width:100%;padding:15px;background:var(--blue);color:#fff;
+  font-family:'Sora',sans-serif;font-size:15px;font-weight:700;
+  border:none;border-radius:12px;cursor:pointer;margin:14px 0 28px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all .2s;box-shadow:0 4px 20px var(--blue-glow);}
+.btn-run:hover:not(:disabled){background:#154e8a;transform:translateY(-1px);box-shadow:0 8px 28px var(--blue-glow);}
+.btn-run:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none;}
+
+.alert{padding:12px 16px;border-radius:10px;font-size:13px;margin-bottom:14px;line-height:1.5;}
+.alert-err{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);color:var(--red);}
+
+.stats-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:28px;}
+@media(max-width:600px){.stats-bar{grid-template-columns:repeat(2,1fr);}}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 16px;position:relative;overflow:hidden;}
+.stat::after{content:'';position:absolute;bottom:0;left:0;height:2px;width:100%;background:var(--blue);
+  transform:scaleX(0);transform-origin:left;transition:transform .55s ease;}
+.stat.bar::after{transform:scaleX(1);}
+.stat-lbl{font-size:10px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.stat-val{font-size:26px;font-weight:700;font-family:'Space Mono',monospace;line-height:1;color:var(--text);}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:5px;}
+.c-blue{color:var(--blue);}.c-green{color:var(--green);}.c-amber{color:var(--amber);}
+
+.sec-hd{margin-bottom:16px;}
+.sec-title{font-size:11px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;
+  letter-spacing:1.5px;display:flex;align-items:center;gap:8px;}
+.sec-title::before{content:'';display:block;width:3px;height:13px;background:var(--blue);border-radius:2px;}
+
+.products-grid{display:flex;flex-direction:column;gap:14px;margin-bottom:48px;}
+.product-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  animation:fadeUp .35s ease forwards;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.product-header{background:var(--surface2);padding:16px 22px;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+.product-name{font-weight:700;font-size:15px;color:var(--text);}
+.product-total{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--blue);white-space:nowrap;}
+.product-total span{font-size:11px;color:var(--muted);font-weight:400;margin-left:4px;}
+
+.var-table{width:100%;border-collapse:collapse;}
+.var-table th{padding:10px 22px;font-size:10px;font-family:'Space Mono',monospace;
+  color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;
+  border-bottom:1px solid var(--border);}
+.var-table th.right{text-align:right;}
+.var-table td{padding:13px 22px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+.var-table tr:last-child td{border-bottom:none;}
+.var-table tbody tr:not(.total-row):hover td{background:var(--blue-dim);}
+.td-cor{display:flex;align-items:center;gap:9px;font-weight:600;color:var(--text);}
+.cor-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;border:1px solid rgba(0,0,0,0.1);}
+.td-sku{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);}
+.td-pct{font-family:'Space Mono',monospace;text-align:right;font-size:12px;color:var(--muted);}
+.bar-wrap{display:flex;align-items:center;justify-content:flex-end;gap:10px;}
+.qty-bar{height:5px;border-radius:3px;min-width:3px;}
+.td-qty{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;text-align:right;}
+.total-row td{background:var(--surface2);border-top:1px solid var(--border);}
+.total-row .lbl{font-weight:700;font-size:11px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(240,241,244,.85);
+  z-index:100;place-items:center;backdrop-filter:blur(4px);}
+.loading-overlay.on{display:grid;}
+.spinner{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--blue);
+  border-radius:50%;animation:spin .65s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="overlay"><div class="spinner"></div></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">T</div>
+    <div>
+      <h1>Transtore <em>Tape 10cm</em> · Full BR</h1>
+      <p>mercado livre · mercado envios full · análise por cor</p>
+    </div>
+    <div class="badge">FULL ONLY</div>
+  </header>
+
+  <div class="upload-section">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls">
+      <span class="dz-icon">📂</span>
+      <div class="dz-label">Importar relatório do Mercado Livre</div>
+      <div class="dz-sub">arraste o .xlsx aqui ou clique para selecionar</div>
+      <div class="dz-fname" id="dzFname"></div>
+    </div>
+    <div id="errMsg" class="alert alert-err" style="display:none;margin-top:12px;"></div>
+    <button class="btn-run" id="btnRun" disabled onclick="run()">▶ &nbsp;Analisar vendas Full BR</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const SKU_MAP = {
+  '764460931105': { cor:'Cor A - Bege',          color:'#b8913e' },
+  '764460931112': { cor:'Cor B - Marrom-claro',  color:'#8a5c35' },
+  '764460931129': { cor:'Cor C - Marrom-escuro', color:'#5c3318' },
+  '764460931136': { cor:'Preto',                 color:'#444440' }
+};
+const VALID_SKUS = new Set(Object.keys(SKU_MAP));
+const VAR_TO_SKU = {
+  'cor : bege | tamanho : 10cm':          '764460931105',
+  'cor : marrom-claro | tamanho : 10cm':  '764460931112',
+  'cor : marrom-escuro | tamanho : 10cm': '764460931129',
+  'cor : preto | tamanho : 10cm':         '764460931136'
+};
+
+let _wb = null, _products = [];
+
+function norm(s){ return String(s||'').trim(); }
+function normLow(s){ return norm(s).toLowerCase(); }
+function findCol(headers, candidates){
+  const low = headers.map(h => normLow(h));
+  for(const c of candidates){ const i=low.indexOf(c.toLowerCase()); if(i!==-1) return i; }
+  return -1;
+}
+
+const dz = document.getElementById('dropZone');
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0]) loadFile(e.target.files[0]); });
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+function loadFile(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      _wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      dz.classList.add('loaded');
+      document.getElementById('dzFname').textContent = '✓ ' + file.name;
+      document.getElementById('btnRun').disabled = false;
+      document.getElementById('errMsg').style.display = 'none';
+    } catch(err){ showErr('Erro ao ler arquivo: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showErr(msg){ const el=document.getElementById('errMsg'); el.textContent=msg; el.style.display='block'; }
+
+function run(){
+  if(!_wb) return;
+  document.getElementById('overlay').classList.add('on');
+  setTimeout(()=>{ try{ process(); } catch(err){ showErr(err.message); } finally{ document.getElementById('overlay').classList.remove('on'); } }, 60);
+}
+
+function process(){
+  const ws = _wb.Sheets[_wb.SheetNames[0]];
+  const raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+  let hIdx = -1;
+  for(let i=0;i<Math.min(raw.length,15);i++){
+    const row = raw[i].map(c=>normLow(c));
+    if(row.includes('unidades') && row.includes('sku')){ hIdx=i; break; }
+  }
+  if(hIdx===-1){ showErr('Cabeçalho não encontrado. Verifique se é um relatório de vendas do Mercado Livre.'); return; }
+
+  const headers = raw[hIdx].map(h=>norm(h));
+  const cUnid    = findCol(headers, ['unidades']);
+  const cSku     = findCol(headers, ['sku']);
+  const cVar     = findCol(headers, ['variação','variacao']);
+  const cEntrega = findCol(headers, ['forma de entrega']);
+
+  if(cUnid===-1||cSku===-1||cEntrega===-1){ showErr('Colunas obrigatórias ausentes: Unidades, SKU, Forma de entrega.'); return; }
+
+  const totals = {};
+  for(const k of Object.keys(SKU_MAP)) totals[k] = 0;
+
+  for(let i=hIdx+1;i<raw.length;i++){
+    const row = raw[i];
+    if(normLow(row[cEntrega]) !== 'mercado envios full') continue;
+    let sku = norm(row[cSku]);
+    if(!VALID_SKUS.has(sku)){
+      const resolved = VAR_TO_SKU[cVar>=0 ? normLow(row[cVar]) : ''];
+      if(!resolved) continue;
+      sku = resolved;
+    }
+    totals[sku] += parseFloat(String(row[cUnid]).replace(',','.')) || 0;
+  }
+
+  const totalGeral = Object.values(totals).reduce((a,b)=>a+b,0);
+  const coresAtivas = Object.values(totals).filter(v=>v>0).length;
+  const vars = Object.entries(SKU_MAP).map(([sku,info])=>({ sku, cor:info.cor, color:info.color, qty:totals[sku]||0 })).sort((a,b)=>b.qty-a.qty);
+  _products = [{ nome:'Transtore Tape — 10cm × 5m · Binder Adesivo', vars, total:totalGeral }];
+  renderResults(totalGeral, coresAtivas);
+}
+
+function renderResults(totalGeral, coresAtivas){
+  document.getElementById('results').innerHTML = `
+    <div class="stats-bar" style="margin-top:0">
+      <div class="stat" id="st0">
+        <div class="stat-lbl">Tapes Full vendidas</div>
+        <div class="stat-val c-blue" id="sv0">0</div>
+        <div class="stat-sub">unidades · Mercado Envios Full</div>
+      </div>
+      <div class="stat" id="st1">
+        <div class="stat-lbl">Cores ativas</div>
+        <div class="stat-val c-green" id="sv1">0</div>
+        <div class="stat-sub">de 4 variações</div>
+      </div>
+      <div class="stat" id="st2">
+        <div class="stat-lbl">Produto</div>
+        <div class="stat-val c-amber" style="font-size:18px;padding-top:4px">10 cm</div>
+        <div class="stat-sub">Tape Binder Adesivo</div>
+      </div>
+    </div>
+    <div class="sec-hd">
+      <div class="sec-title">Vendas por cor · Mercado Envios Full</div>
+    </div>
+    <div class="products-grid" id="pg"></div>
+  `;
+  animCount('sv0', totalGeral);
+  animCount('sv1', coresAtivas);
+  setTimeout(()=>[0,1,2].forEach((i,di)=>setTimeout(()=>document.getElementById('st'+i).classList.add('bar'),di*90)),150);
+  renderCards();
+}
+
+function renderCards(){
+  const pg = document.getElementById('pg'); if(!pg) return;
+  const maxQty = Math.max(..._products.flatMap(p=>p.vars.map(v=>v.qty)),1);
+  pg.innerHTML = _products.map((p,pi)=>{
+    const varRows = p.vars.map(v=>{
+      const barW = Math.max(Math.round((v.qty/maxQty)*110),3);
+      const pct = p.total>0 ? ((v.qty/p.total)*100).toFixed(1) : '0.0';
+      return `<tr>
+        <td><div class="td-cor"><div class="cor-dot" style="background:${v.color}"></div>${escH(v.cor)}</div></td>
+        <td class="td-sku">${v.sku}</td>
+        <td class="td-pct">${pct}%</td>
+        <td><div class="bar-wrap">
+          <div class="qty-bar" style="width:${barW}px;background:${v.color};opacity:.85"></div>
+          <span class="td-qty" style="color:${v.color}">${v.qty.toLocaleString('pt-BR')}</span>
+        </div></td>
+      </tr>`;
+    }).join('');
+    return `
+      <div class="product-card" style="animation-delay:${pi*60}ms">
+        <div class="product-header">
+          <div class="product-name">🗂 ${escH(p.nome)}</div>
+          <div class="product-total">${p.total.toLocaleString('pt-BR')}<span>unidades</span></div>
+        </div>
+        <table class="var-table">
+          <thead><tr><th>Cor</th><th>SKU</th><th class="right">% total</th><th class="right">Qtd vendida</th></tr></thead>
+          <tbody>
+            ${varRows}
+            <tr class="total-row">
+              <td class="lbl">Total geral</td><td></td><td></td>
+              <td><div class="bar-wrap"><span class="td-qty" style="color:var(--blue)">${p.total.toLocaleString('pt-BR')}</span></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+  }).join('');
+}
+
+function animCount(id,target){
+  const el=document.getElementById(id); if(!el) return;
+  let cur=0; const step=Math.max(1,Math.ceil(target/30));
+  const t=setInterval(()=>{ cur=Math.min(cur+step,target); el.textContent=cur.toLocaleString('pt-BR'); if(cur>=target) clearInterval(t); },28);
+}
+function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pedidos Shopee – Impressão</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --orange: #EE4D2D;
+    --dark: #1a1a2e;
+    --mid: #4a4a6a;
+    --light: #f5f5f5;
+    --border: #e0e0e0;
+    --green: #2ecc71;
+    --red-badge: #000;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── SCREEN INTERFACE ── */
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #f0f2f5;
+    color: var(--dark);
+    min-height: 100vh;
+  }
+  #app {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 32px 20px 60px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .header .logo {
+    width: 48px; height: 48px;
+    background: var(--orange);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 24px; font-weight: 900;
+    flex-shrink: 0;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; color: var(--dark); }
+  .header p  { font-size: 13px; color: var(--mid); margin-top: 2px; }
+
+  .upload-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .upload-card {
+    background: #fff;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 24px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .upload-card:hover, .upload-card.active { border-color: var(--orange); background: #fff8f6; }
+  .upload-card.ready { border-color: var(--green); border-style: solid; }
+  .upload-card input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-card .icon { font-size: 32px; margin-bottom: 10px; }
+  .upload-card .label { font-weight: 600; font-size: 14px; color: var(--dark); }
+  .upload-card .sublabel { font-size: 12px; color: var(--mid); margin-top: 4px; }
+  .upload-card .filename {
+    font-size: 12px; color: var(--green); margin-top: 8px;
+    font-weight: 600; word-break: break-all;
+  }
+
+  .btn-print {
+    width: 100%;
+    padding: 14px;
+    background: var(--orange);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+    margin-top: 4px;
+  }
+  .btn-print:hover { opacity: .9; transform: translateY(-1px); }
+  .btn-print:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  #status-bar {
+    margin-top: 14px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    display: none;
+  }
+  #status-bar.info  { background: #e8f4fd; color: #1565c0; display: block; }
+  #status-bar.ok    { background: #e8f5e9; color: #2e7d32; display: block; }
+  #status-bar.error { background: #fce4ec; color: #c62828; display: block; }
+  #status-bar.warn  { background: #fff8e1; color: #f57f17; display: block; }
+
+  /* ── PRINT CARDS ── */
+  #print-area { display: none; }
+
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 8mm;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 5mm;
+    background: #fff;
+  }
+
+  .card {
+    border: 1.5px solid #333;
+    border-radius: 4px;
+    padding: 5px 7px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--orange);
+    padding-bottom: 2px;
+    margin-bottom: 1px;
+  }
+  .card-platform {
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--orange);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .card-bling {
+    font-size: 17px;
+    font-weight: 900;
+    color: #000;
+    letter-spacing: -.3px;
+    text-align: right;
+  }
+  .card-shopee-id {
+    font-size: 8px;
+    font-weight: 600;
+    color: #555;
+    text-align: right;
+    font-family: monospace;
+    letter-spacing: .3px;
+  }
+
+  .card-ids {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .card-items { flex: 1; }
+  .card-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1.5px 0;
+    border-bottom: .5px solid #eee;
+  }
+  .card-item:last-child { border-bottom: none; }
+
+  .qty-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .qty-circle {
+    width: 22px; height: 22px;
+    background: #000;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .qty-plain {
+    font-size: 13px;
+    font-weight: 700;
+    color: #333;
+    min-width: 14px;
+    text-align: center;
+  }
+  .qty-un {
+    font-size: 8px;
+    color: #666;
+    flex-shrink: 0;
+  }
+
+  .item-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111;
+    line-height: 1.2;
+    flex: 1;
+    word-break: break-word;
+  }
+  .item-name.unknown { color: #c0392b; font-style: italic; }
+
+  .card-footer {
+    margin-top: auto;
+    padding-top: 3px;
+    border-top: 1px solid #ddd;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .card-state {
+    font-size: 9px;
+    font-weight: 700;
+    color: #333;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .card-state.fora { text-decoration: underline; color: #000; }
+
+  .card-client {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .client-name {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #111;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .client-user {
+    font-size: 8.5px;
+    color: #555;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 40%;
+  }
+
+  /* ── PRINT MEDIA ── */
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    #app { display: none !important; }
+    #print-area { display: block !important; }
+    body { background: #fff; }
+    .page {
+      page-break-after: always;
+      break-after: page;
+      margin: 0;
+    }
+    .page:last-child { page-break-after: avoid; break-after: avoid; }
+    @page { size: A4; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SCREEN INTERFACE -->
+<div id="app">
+  <div class="header">
+    <div class="logo">S</div>
+    <div>
+      <h1>Pedidos Shopee – Impressão</h1>
+      <p>Importe a planilha da Shopee e os pedidos do Bling para gerar os cartões de envio</p>
+    </div>
+  </div>
+
+  <div class="upload-grid">
+    <div class="upload-card" id="card-shopee">
+      <input type="file" id="file-shopee" accept=".xlsx,.xls">
+      <div class="icon">🛍️</div>
+      <div class="label">Planilha Shopee</div>
+      <div class="sublabel">.xlsx — pedidos exportados</div>
+      <div class="filename" id="name-shopee"></div>
+    </div>
+    <div class="upload-card" id="card-bling">
+      <input type="file" id="file-bling" accept=".csv,.xlsx,.xls">
+      <div class="icon">📦</div>
+      <div class="label">Pedidos Bling</div>
+      <div class="sublabel">.csv — exportado do Bling</div>
+      <div class="filename" id="name-bling"></div>
+    </div>
+  </div>
+
+  <button class="btn-print" id="btn-generate" disabled onclick="generate()">
+    🖨️ Gerar & Imprimir Pedidos
+  </button>
+  <div id="status-bar"></div>
+</div>
+
+<!-- PRINT AREA -->
+<div id="print-area"></div>
+
+<script>
+// ── SKU MAP ──────────────────────────────────────────────────────────────────
+const SKU_MAP = {"789116081089": "Binder Faixa 15cm Preto Tamanho:A1", "789116081096": "Binder Faixa 15cm Preto Tamanho:A2", "789116081102": "Binder Faixa 15cm Preto Tamanho:B1", "789116081119": "Binder Faixa 15cm Preto Tamanho:B2", "789116081126": "Binder Faixa 15cm Preto Tamanho:C1", "789116081133": "Binder Faixa 15cm Preto Tamanho:C2", "789116081140": "Binder Faixa 15cm Preto Tamanho:D1", "789116081157": "Binder Faixa 15cm Preto Tamanho:D2", "789116081164": "Binder Faixa 15cm Preto Tamanho:E1", "789116081171": "Binder Faixa 15cm Preto Tamanho:E2", "789116081188": "Binder Faixa 15cm Preto Tamanho:F1", "789116081195": "Binder Faixa 15cm Preto Tamanho:F2", "789116081201": "Binder Faixa 15cm Preto Tamanho:H1", "789116081218": "Binder Faixa 15cm Preto Tamanho:H2", "789116081225": "Binder Faixa 15cm Preto Tamanho:K1", "789116081232": "Binder Faixa 15cm Preto Tamanho:K2", "789116081249": "Binder Faixa 15cm Bege Tamanho:A1", "789116081256": "Binder Faixa 15cm Bege Tamanho:A2", "789116081263": "Binder Faixa 15cm Bege Tamanho:B1", "789116081270": "Binder Faixa 15cm Bege Tamanho:B2", "789116081287": "Binder Faixa 15cm Bege Tamanho:C1", "789116081294": "Binder Faixa 15cm Bege Tamanho:C2", "789116081300": "Binder Faixa 15cm Bege Tamanho:D1", "789116081317": "Binder Faixa 15cm Bege Tamanho:D2", "789116081324": "Binder Faixa 15cm Bege Tamanho:E1", "789116081331": "Binder Faixa 15cm Bege Tamanho:E2", "789116081348": "Binder Faixa 15cm Bege Tamanho:F1", "789116081355": "Binder Faixa 15cm Bege Tamanho:F2", "789116081362": "Binder Faixa 15cm Bege Tamanho:H1", "789116081379": "Binder Faixa 15cm Bege Tamanho:H2", "789116081386": "Binder Faixa 15cm Bege Tamanho:K1", "789116081393": "Binder Faixa 15cm Bege Tamanho:K2", "789116081409": "Binder Faixa 15cm Branco Tamanho:A1", "789116081416": "Binder Faixa 15cm Branco Tamanho:A2", "789116081423": "Binder Faixa 15cm Branco Tamanho:B1", "789116081430": "Binder Faixa 15cm Branco Tamanho:B2", "789116081447": "Binder Faixa 15cm Branco Tamanho:C1", "789116081454": "Binder Faixa 15cm Branco Tamanho:C2", "789116081461": "Binder Faixa 15cm Branco Tamanho:D1", "789116081478": "Binder Faixa 15cm Branco Tamanho:D2", "789116081485": "Binder Faixa 15cm Branco Tamanho:E1", "789116081492": "Binder Faixa 15cm Branco Tamanho:E2", "789116081508": "Binder Faixa 15cm Branco Tamanho:F1", "789116081515": "Binder Faixa 15cm Branco Tamanho:F2", "789116081522": "Binder Faixa 15cm Branco Tamanho:H1", "789116081539": "Binder Faixa 15cm Branco Tamanho:H2", "789116081546": "Binder Faixa 15cm Branco Tamanho:K1", "789116081553": "Binder Faixa 15cm Branco Tamanho:K2", "789116074998": "Binder Faixa 19cm Preto Tamanho:A1", "789116084981": "Binder Faixa 19cm Preto Tamanho:A2", "789116084974": "Binder Faixa 19cm Preto Tamanho:B1", "789116084967": "Binder Faixa 19cm Preto Tamanho:B2", "789116084950": "Binder Faixa 19cm Preto Tamanho:C1", "789116084943": "Binder Faixa 19cm Preto Tamanho:C2", "789116084936": "Binder Faixa 19cm Preto Tamanho:D1", "789116084929": "Binder Faixa 19cm Preto Tamanho:D2", "789116084912": "Binder Faixa 19cm Preto Tamanho:E1", "789116084905": "Binder Faixa 19cm Preto Tamanho:E2", "789116084899": "Binder Faixa 19cm Preto Tamanho:F1", "789116084882": "Binder Faixa 19cm Preto Tamanho:F2", "789116084875": "Binder Faixa 19cm Preto Tamanho:H1", "789116084868": "Binder Faixa 19cm Preto Tamanho:H2", "789116084851": "Binder Faixa 19cm Preto Tamanho:K1", "789116084844": "Binder Faixa 19cm Preto Tamanho:K2", "789116084837": "Binder Faixa 19cm Bege Tamanho:A1", "789116084820": "Binder Faixa 19cm Bege Tamanho:A2", "789116084813": "Binder Faixa 19cm Bege Tamanho:B1", "789116084806": "Binder Faixa 19cm Bege Tamanho:B2", "789116084790": "Binder Faixa 19cm Bege Tamanho:C1", "789116084783": "Binder Faixa 19cm Bege Tamanho:C2", "789116084776": "Binder Faixa 19cm Bege Tamanho:D1", "789116084769": "Binder Faixa 19cm Bege Tamanho:D2", "789116084752": "Binder Faixa 19cm Bege Tamanho:E1", "789116084745": "Binder Faixa 19cm Bege Tamanho:E2", "789116084738": "Binder Faixa 19cm Bege Tamanho:F1", "789116084721": "Binder Faixa 19cm Bege Tamanho:F2", "789116084714": "Binder Faixa 19cm Bege Tamanho:H1", "789116084707": "Binder Faixa 19cm Bege Tamanho:H2", "789116084691": "Binder Faixa 19cm Bege Tamanho:K1", "789116084684": "Binder Faixa 19cm Bege Tamanho:K2", "789116081720": "Binder Faixa 10cm Bege Tamanho:A1", "789116081737": "Binder Faixa 10cm Bege Tamanho:A2", "789116081744": "Binder Faixa 10cm Bege Tamanho:B1", "789116081751": "Binder Faixa 10cm Bege Tamanho:B2", "789116081768": "Binder Faixa 10cm Bege Tamanho:C1", "789116081775": "Binder Faixa 10cm Bege Tamanho:C2", "789116081782": "Binder Faixa 10cm Bege Tamanho:D1", "789116081799": "Binder Faixa 10cm Bege Tamanho:D2", "789116081805": "Binder Faixa 10cm Bege Tamanho:E1", "789116081812": "Binder Faixa 10cm Bege Tamanho:E2", "789116081829": "Binder Faixa 10cm Bege Tamanho:F1", "789116081836": "Binder Faixa 10cm Bege Tamanho:F2", "789116081843": "Binder Faixa 10cm Bege Tamanho:H1", "789116081850": "Binder Faixa 10cm Bege Tamanho:H2", "789116081867": "Binder Faixa 10cm Bege Tamanho:K1", "789116081874": "Binder Faixa 10cm Bege Tamanho:K2", "789116080761": "Binder com Alca 19cm Preto Tamanho:A1", "789116080778": "Binder com Alca 19cm Preto Tamanho:A2", "789116080785": "Binder com Alca 19cm Preto Tamanho:B1", "789116080792": "Binder com Alca 19cm Preto Tamanho:B2", "789116080808": "Binder com Alca 19cm Preto Tamanho:C1", "789116080815": "Binder com Alca 19cm Preto Tamanho:C2", "789116080822": "Binder com Alca 19cm Preto Tamanho:D1", "789116080839": "Binder com Alca 19cm Preto Tamanho:D2", "789116080846": "Binder com Alca 19cm Preto Tamanho:E1", "789116080853": "Binder com Alca 19cm Preto Tamanho:E2", "789116080860": "Binder com Alca 19cm Preto Tamanho:F1", "789116080877": "Binder com Alca 19cm Preto Tamanho:F2", "789116080884": "Binder com Alca 19cm Preto Tamanho:H1", "789116080891": "Binder com Alca 19cm Preto Tamanho:H2", "789116080907": "Binder com Alca 19cm Preto Tamanho:K1", "789116080914": "Binder com Alca 19cm Preto Tamanho:K2", "789116080921": "Binder com Alca 19cm Bege Tamanho:A1", "789116080938": "Binder com Alca 19cm Bege Tamanho:A2", "789116080945": "Binder com Alca 19cm Bege Tamanho:B1", "789116080952": "Binder com Alca 19cm Bege Tamanho:B2", "789116080969": "Binder com Alca 19cm Bege Tamanho:C1", "789116080976": "Binder com Alca 19cm Bege Tamanho:C2", "789116080983": "Binder com Alca 19cm Bege Tamanho:D1", "789116080990": "Binder com Alca 19cm Bege Tamanho:D2", "789116081003": "Binder com Alca 19cm Bege Tamanho:E1", "789116081010": "Binder com Alca 19cm Bege Tamanho:E2", "789116081027": "Binder com Alca 19cm Bege Tamanho:F1", "789116081034": "Binder com Alca 19cm Bege Tamanho:F2", "789116081041": "Binder com Alca 19cm Bege Tamanho:H1", "789116081058": "Binder com Alca 19cm Bege Tamanho:H2", "789116081065": "Binder com Alca 19cm Bege Tamanho:K1", "789116081072": "Binder com Alca 19cm Bege Tamanho:K2", "789116081881": "Binder Faixa 23cm Preto Tamanho:A1", "789116081898": "Binder Faixa 23cm Preto Tamanho:A2", "789116081904": "Binder Faixa 23cm Preto Tamanho:B1", "789116081911": "Binder Faixa 23cm Preto Tamanho:B2", "789116081928": "Binder Faixa 23cm Preto Tamanho:C1", "789116081935": "Binder Faixa 23cm Preto Tamanho:C2", "789116081942": "Binder Faixa 23cm Preto Tamanho:D1", "789116081959": "Binder Faixa 23cm Preto Tamanho:D2", "789116081966": "Binder Faixa 23cm Preto Tamanho:E1", "789116081973": "Binder Faixa 23cm Preto Tamanho:E2", "789116081980": "Binder Faixa 23cm Preto Tamanho:F1", "789116081997": "Binder Faixa 23cm Preto Tamanho:F2", "789116082000": "Binder Faixa 23cm Preto Tamanho:H1", "789116082017": "Binder Faixa 23cm Preto Tamanho:H2", "789116082024": "Binder Faixa 23cm Preto Tamanho:K1", "789116082031": "Binder Faixa 23cm Preto Tamanho:K2", "789116082048": "Binder Faixa 23cm Bege Tamanho:A1", "789116082055": "Binder Faixa 23cm Bege Tamanho:A2", "789116082062": "Binder Faixa 23cm Bege Tamanho:B1", "789116082079": "Binder Faixa 23cm Bege Tamanho:B2", "789116082086": "Binder Faixa 23cm Bege Tamanho:C1", "789116082093": "Binder Faixa 23cm Bege Tamanho:C2", "789116082109": "Binder Faixa 23cm Bege Tamanho:D1", "789116082116": "Binder Faixa 23cm Bege Tamanho:D2", "789116082123": "Binder Faixa 23cm Bege Tamanho:E1", "789116082130": "Binder Faixa 23cm Bege Tamanho:E2", "789116082147": "Binder Faixa 23cm Bege Tamanho:F1", "789116082154": "Binder Faixa 23cm Bege Tamanho:F2", "789116082161": "Binder Faixa 23cm Bege Tamanho:H1", "789116082178": "Binder Faixa 23cm Bege Tamanho:H2", "789116082185": "Binder Faixa 23cm Bege Tamanho:K1", "789116082192": "Binder Faixa 23cm Bege Tamanho:K2", "789116084400": "Binder Colete 16cm Preto Tamanho:A1", "789116084417": "Binder Colete 16cm Preto Tamanho:A2", "789116084424": "Binder Colete 16cm Preto Tamanho:B1", "789116084431": "Binder Colete 16cm Preto Tamanho:B2", "789116084448": "Binder Colete 16cm Preto Tamanho:C1", "789116084455": "Binder Colete 16cm Preto Tamanho:C2", "789116084462": "Binder Colete 16cm Preto Tamanho:D1", "789116084479": "Binder Colete 16cm Preto Tamanho:D2", "789116084486": "Binder Colete 16cm Preto Tamanho:E1", "789116084493": "Binder Colete 16cm Preto Tamanho:E2", "789116084509": "Binder Colete 16cm Preto Tamanho:F1", "789116084516": "Binder Colete 16cm Preto Tamanho:F2", "789116084523": "Binder Colete 16cm Preto Tamanho:H1", "789116084530": "Binder Colete 16cm Preto Tamanho:H2", "789116084547": "Binder Colete 16cm Preto Tamanho:K1", "789116084554": "Binder Colete 16cm Preto Tamanho:K2", "764460931143": "Binder Colete 16cm - Bege Tamanho:A1", "764460931150": "Binder Colete 16cm - Bege Tamanho:A2", "764460931167": "Binder Colete 16cm - Bege Tamanho:B1", "764460931174": "Binder Colete 16cm - Bege Tamanho:B2", "764460931181": "Binder Colete 16cm - Bege Tamanho:C1", "764460931198": "Binder Colete 16cm - Bege Tamanho:C2", "764460931204": "Binder Colete 16cm - Bege Tamanho:D1", "764460931211": "Binder Colete 16cm - Bege Tamanho:D2", "764460931228": "Binder Colete 16cm - Bege Tamanho:E1", "764460931235": "Binder Colete 16cm - Bege Tamanho:E2", "764460931242": "Binder Colete 16cm - Bege Tamanho:F1", "764460931259": "Binder Colete 16cm - Bege Tamanho:F2", "764460931266": "Binder Colete 16cm - Bege Tamanho:H1", "764460931273": "Binder Colete 16cm - Bege Tamanho:H2", "764460931280": "Binder Colete 16cm - Bege Tamanho:K1", "764460931297": "Binder Colete 16cm - Bege Tamanho:K2", "764460931549": "Binder com Alça 23cm Preto Tamanho: A1", "764460931556": "Binder com Alça 23cm Preto Tamanho: A2", "764460931563": "Binder com Alça 23cm Preto Tamanho: B1", "764460931570": "Binder com Alça 23cm Preto Tamanho: B2", "764460931587": "Binder com Alça 23cm Preto Tamanho: C1", "764460931594": "Binder com Alça 23cm Preto Tamanho: C2", "764460931600": "Binder com Alça 23cm Preto Tamanho: D1", "764460931617": "Binder com Alça 23cm Preto Tamanho: D2", "764460931624": "Binder com Alça 23cm Preto Tamanho: E1", "764460931631": "Binder com Alça 23cm Preto Tamanho: E2", "764460931648": "Binder com Alça 23cm Preto Tamanho: F1", "764460931655": "Binder com Alça 23cm Preto Tamanho: F2", "764460931662": "Binder com Alça 23cm Preto Tamanho: H1", "764460931679": "Binder com Alça 23cm Preto Tamanho: H2", "764460931686": "Binder com Alça 23cm Preto Tamanho: K1", "764460931693": "Binder com Alça 23cm Preto Tamanho: K2", "789116082277": "Cueca para Packer Preta Tamanho:PP", "789116082284": "Cueca para Packer Preta Tamanho:P", "789116082291": "Cueca para Packer Preta Tamanho:M", "789116082307": "Cueca para Packer Preta Tamanho:G", "789116082314": "Cueca para Packer Preta Tamanho:GG", "789116082321": "Cueca para Packer Preta Tamanho:EG", "789116082338": "Cueca para Packer Preta Tamanho:EGG", "789116082413": "Cueca para Packer Cinza Mescla Tamanho:PP", "789116082420": "Cueca para Packer Cinza Mescla Tamanho:P", "789116082437": "Cueca para Packer Cinza Mescla Tamanho:M", "789116082444": "Cueca para Packer Cinza Mescla Tamanho:G", "789116082451": "Cueca para Packer Cinza Mescla Tamanho:GG", "789116082468": "Cueca para Packer Cinza Mescla Tamanho:EG", "789116082475": "Cueca para Packer Cinza Mescla Tamanho:EGG", "789116083878": "Cueca para Packer Preta Lisa Box Tamanho:PP", "789116083885": "Cueca para Packer Preta Lisa Box Tamanho:P", "789116083892": "Cueca para Packer Preta Lisa Box Tamanho:M", "789116083908": "Cueca para Packer Preta Lisa Box Tamanho:G", "789116083915": "Cueca para Packer Preta Lisa Box Tamanho:GG", "789116083922": "Cueca para Packer Preta Lisa Box Tamanho:EG", "789116083939": "Cueca para Packer Preta Lisa Box Tamanho:EGG", "789116083809": "Cueca para Packer Cinza Lisa Box Tamanho:PP", "789116083816": "Cueca para Packer Cinza Lisa Box Tamanho:P", "789116083823": "Cueca para Packer Cinza Lisa Box Tamanho:M", "789116083830": "Cueca para Packer Cinza Lisa Box Tamanho:G", "789116083847": "Cueca para Packer Cinza Lisa Box Tamanho:GG", "789116083854": "Cueca para Packer Cinza Lisa Box Tamanho:EG", "789116083861": "Cueca para Packer Cinza Lisa Box Tamanho:EGG", "789116083373": "Cueca para Packer Rosa Tamanho:PP", "789116083380": "Cueca para Packer Rosa Tamanho:P", "789116083397": "Cueca para Packer Rosa Tamanho:M", "789116083403": "Cueca para Packer Rosa Tamanho:G", "789116083410": "Cueca para Packer Rosa Tamanho:GG", "789116083427": "Cueca para Packer Rosa Tamanho:EG", "789116083434": "Cueca para Packer Rosa Tamanho:EGG", "789116083946": "Cueca para Packer Bordo Tamanho:PP", "789116083953": "Cueca para Packer Bordo Tamanho:P", "789116083960": "Cueca para Packer Bordo Tamanho:M", "789116083977": "Cueca para Packer Bordo Tamanho:G", "789116083984": "Cueca para Packer Bordo Tamanho:GG", "789116083991": "Cueca para Packer Bordo Tamanho:EG", "789116084004": "Cueca para Packer Bordo Tamanho:EGG", "789116083724": "Cueca para Packer Mescla Escura Tamanho:PP", "789116083731": "Cueca para Packer Mescla Escura Tamanho:P", "789116083748": "Cueca para Packer Mescla Escura Tamanho:M", "789116083755": "Cueca para Packer Mescla Escura Tamanho:G", "789116083762": "Cueca para Packer Mescla Escura Tamanho:GG", "789116083779": "Cueca para Packer Mescla Escura Tamanho:EG", "789116083786": "Cueca para Packer Mescla Escura Tamanho:EGG", "789116082345": "Cueca para Packer Branca Tamanho:PP", "789116082352": "Cueca para Packer Branca Tamanho:P", "789116082369": "Cueca para Packer Branca Tamanho:M", "789116082376": "Cueca para Packer Branca Tamanho:G", "789116082383": "Cueca para Packer Branca Tamanho:GG", "789116082390": "Cueca para Packer Branca Tamanho:EG", "789116082406": "Cueca para Packer Branca Tamanho:EGG", "789116082208": "Cueca para Packer Azul Marinho Tamanho:PP", "789116082215": "Cueca para Packer Azul Marinho Tamanho:P", "789116082222": "Cueca para Packer Azul Marinho Tamanho:M", "789116082239": "Cueca para Packer Azul Marinho Tamanho:G", "789116082246": "Cueca para Packer Azul Marinho Tamanho:GG", "789116082253": "Cueca para Packer Azul Marinho Tamanho:EG", "789116082260": "Cueca para Packer Azul Marinho Tamanho:EGG", "789116082482": "Cueca para Packer Camuflada Tamanho:PP", "789116082499": "Cueca para Packer Camuflada Tamanho:P", "789116082505": "Cueca para Packer Camuflada Tamanho:M", "789116082512": "Cueca para Packer Camuflada Tamanho:G", "789116082529": "Cueca para Packer Camuflada Tamanho:GG", "789116082536": "Cueca para Packer Camuflada Tamanho:EG", "789116082543": "Cueca para Packer Camuflada Tamanho:EGG", "789116083304": "Cueca Boxer Abert Lateral Preta Tamanho:PP", "789116083311": "Cueca Boxer Abert Lateral Preta Tamanho:P", "789116083328": "Cueca Boxer Abert Lateral Preta Tamanho:M", "789116083335": "Cueca Boxer Abert Lateral Preta Tamanho:G", "789116083342": "Cueca Boxer Abert Lateral Preta Tamanho:GG", "789116083359": "Cueca Boxer Abert Lateral Preta Tamanho:EG", "789116083366": "Cueca Boxer Abert Lateral Preta Tamanho:EGG", "789116083144": "Cueca Slip Abert Lateral Preta Tamanho:PP", "789116083151": "Cueca Slip Abert Lateral Preta Tamanho:P", "789116083168": "Cueca Slip Abert Lateral Preta Tamanho:M", "789116083175": "Cueca Slip Abert Lateral Preta Tamanho:G", "789116083182": "Cueca Slip Abert Lateral Preta Tamanho:GG", "789116083199": "Cueca Slip Abert Lateral Preta Tamanho:EG", "789116083205": "Cueca Slip Abert Lateral Preta Tamanho:EGG", "789116083441": "Cueca para Packer Slip Azul Marinho Tamanho:PP", "789116083458": "Cueca para Packer Slip Azul Marinho Tamanho:P", "789116083465": "Cueca para Packer Slip Azul Marinho Tamanho:M", "789116083472": "Cueca para Packer Slip Azul Marinho Tamanho:G", "789116083489": "Cueca para Packer Slip Azul Marinho Tamanho:GG", "789116083496": "Cueca para Packer Slip Azul Marinho Tamanho:EG", "789116083502": "Cueca para Packer Slip Azul Marinho Tamanho:EGG", "789116083212": "Cueca para Packer Slip Vermelha Tamanho:PP", "789116083229": "Cueca para Packer Slip Vermelha Tamanho:P", "789116083236": "Cueca para Packer Slip Vermelha Tamanho:M", "789116083243": "Cueca para Packer Slip Vermelha Tamanho:G", "789116083250": "Cueca para Packer Slip Vermelha Tamanho:GG", "789116083267": "Cueca para Packer Slip Vermelha Tamanho:EG", "789116083274": "Cueca para Packer Slip Vermelha Tamanho:EGG", "789116082550": "Cueca com Volume Preta Tamanho:PP", "789116082567": "Cueca com Volume Preta Tamanho:P", "789116082574": "Cueca com Volume Preta Tamanho:M", "789116082581": "Cueca com Volume Preta Tamanho:G", "789116082598": "Cueca com Volume Preta Tamanho:GG", "789116082604": "Cueca com Volume Preta Tamanho:EG", "789116082611": "Cueca com Volume Preta Tamanho:EGG", "789116084325": "Cueca com Botao King Preta Tamanho:PP", "789116084332": "Cueca com Botao King Preta Tamanho:P", "789116084349": "Cueca com Botao King Preta Tamanho:M", "789116084356": "Cueca com Botao King Preta Tamanho:G", "789116084363": "Cueca com Botao King Preta Tamanho:GG", "789116084370": "Cueca com Botao King Preta Tamanho:EG", "789116084387": "Cueca com Botao King Preta Tamanho:EGG", "789116083588": "Cueca Microfibra Preta Tamanho:PP", "789116083595": "Cueca Microfibra Preta Tamanho:P", "789116083601": "Cueca Microfibra Preta Tamanho:M", "789116083618": "Cueca Microfibra Preta Tamanho:G", "789116083625": "Cueca Microfibra Preta Tamanho:GG", "789116083632": "Cueca Microfibra Preta Tamanho:EG", "789116083649": "Cueca Microfibra Preta Tamanho:EGG", "789116083519": "Cueca Microfibra Vermelha Tamanho:PP", "789116083526": "Cueca Microfibra Vermelha Tamanho:P", "789116083533": "Cueca Microfibra Vermelha Tamanho:M", "789116083540": "Cueca Microfibra Vermelha Tamanho:G", "789116083557": "Cueca Microfibra Vermelha Tamanho:GG", "789116083564": "Cueca Microfibra Vermelha Tamanho:EG", "789116083571": "Cueca Microfibra Vermelha Tamanho:EGG", "764460931303": "Cueca TransT Preta Tamanho:34 EPP", "764460931310": "Cueca TransT Preta Tamanho:36 PP", "764460931327": "Cueca TransT Preta Tamanho:38 P", "764460931334": "Cueca TransT Preta Tamanho:40 e 42 M", "764460931341": "Cueca TransT Preta Tamanho:44 e 46 G", "764460931358": "Cueca TransT Preta Tamanho:48 e 50 GG", "764460931365": "Cueca TransT Preta Tamanho:52 e 54 EG", "764460931372": "Cueca TransT Branca Tamanho:34 EPP", "764460931389": "Cueca TransT Branca Tamanho:36 PP", "764460931396": "Cueca TransT Branca Tamanho:38 P", "764460931402": "Cueca TransT Branca Tamanho:40 e 42 M", "764460931419": "Cueca TransT Branca Tamanho:44 e 46 G", "764460931426": "Cueca TransT Branca Tamanho:48 e 50 GG", "764460931433": "Cueca TransT Branca Tamanho:52 e 54 EG", "764460931440": "Cueca TransT Azul Marinho Tamanho:34 EPP", "764460931457": "Cueca TransT Azul Marinho Tamanho:36 PP", "764460931464": "Cueca TransT Azul Marinho Tamanho:38 P", "764460931471": "Cueca TransT Azul Marinho Tamanho:40 e 42 M", "764460931488": "Cueca TransT Azul Marinho Tamanho:44 e 46 G", "764460931495": "Cueca TransT Azul Marinho Tamanho:48 E 50 GG", "764460931501": "Cueca TransT Azul Marinho Tamanho:52 e 54 EG", "764460931709": "Cueca TransT Mescla Escuro Tamanho:34 EPP", "764460931716": "Cueca TransT Mescla Escuro Tamanho:36 PP", "764460931723": "Cueca TransT Mescla Escuro Tamanho:38 P", "764460931730": "Cueca TransT Mescla Escuro Tamanho:40 e 42 M", "764460931747": "Cueca TransT Mescla Escuro Tamanho:44 e 46 G", "764460931754": "Cueca TransT Mescla Escuro Tamanho:48 e 50 GG", "764460931761": "Cueca TransT Mescla Escuro Tamanho:52 e 54 EG", "764460931983": "Cueca TransT Poliamida Preta Tamanho:34 EPP", "764460931990": "Cueca TransT Poliamida Preta Tamanho:36 PP", "764460932003": "Cueca TransT Poliamida Preta Tamanho:38 P", "764460932010": "Cueca TransT Poliamida Preta Tamanho:40 e 42 M", "764460932027": "Cueca TransT Poliamida Preta Tamanho:44 e 46 G", "764460932034": "Cueca TransT Poliamida Preta Tamanho:48 e 50 GG", "764460932041": "Cueca TransT Poliamida Preta Tamanho:52 e 54 EG", "764460932065": "Cueca TransT Poliamida Bordo Tamanho:34 EPP", "764460932072": "Cueca TransT Poliamida Bordo Tamanho:36 PP", "764460932089": "Cueca TransT Poliamida Bordo Tamanho:38 P", "764460932096": "Cueca TransT Poliamida Bordo Tamanho:40 e 42 M", "764460932102": "Cueca TransT Poliamida Bordo Tamanho:44 e 46 G", "764460932119": "Cueca TransT Poliamida Bordo Tamanho:48 e 50 GG", "764460932126": "Cueca TransT Poliamida Bordo Tamanho:52 e 54 EG", "789116084257": "Cueca Absorvente para Packer Tamanho:PP", "789116084264": "Cueca Absorvente para Packer Tamanho:P", "789116084271": "Cueca Absorvente para Packer Tamanho:M", "789116084288": "Cueca Absorvente para Packer Tamanho:G", "789116084295": "Cueca Absorvente para Packer Tamanho:GG", "789116084301": "Cueca Absorvente para Packer Tamanho:EG", "789116084318": "Cueca Absorvente para Packer Tamanho:EGG", "789116082628": "Sunga para Packer Preta Tamanho:PP", "789116082635": "Sunga para Packer Preta Tamanho:P", "789116082642": "Sunga para Packer Preta Tamanho:M", "789116082659": "Sunga para Packer Preta Tamanho:G", "789116082666": "Sunga para Packer Preta Tamanho:GG", "789116082673": "Sunga para Packer Preta Tamanho:EG", "789116082680": "Sunga para Packer Preta Tamanho:EGG", "764460932881": "Cueca com Bolsinho Preta Tamanho: PP", "764460932898": "Cueca com Bolsinho Preta Tamanho: P", "764460932904": "Cueca com Bolsinho Preta Tamanho: M", "764460932911": "Cueca com Bolsinho Preta Tamanho: G", "764460932928": "Cueca com Bolsinho Preta Tamanho: GG", "764460932935": "Cueca com Bolsinho Preta Tamanho: EG", "764460932942": "Cueca com Bolsinho Preta Tamanho: EGG", "789116082697": "Cinta Reforcada Preta Tamanho:P", "789116082703": "Cinta Reforcada Preta Tamanho:M", "789116082710": "Cinta Reforcada Preta Tamanho:G", "789116082727": "Cinta Reforcada Preta Tamanho:GG", "789116082734": "Cinta Reforcada Preta Tamanho:EG", "789116082741": "Cinta Reforcada Preta Tamanho:EGG", "789116082758": "Cinta Reforcada Bege Tamanho:P", "789116082765": "Cinta Reforcada Bege Tamanho:M", "789116082772": "Cinta Reforcada Bege Tamanho:G", "789116082789": "Cinta Reforcada Bege Tamanho:GG", "789116082796": "Cinta Reforcada Bege Tamanho:EG", "789116082802": "Cinta Reforcada Bege Tamanho:EGG", "789116084011": "Cinta NiceT Preta Tamanho:P", "789116084028": "Cinta NiceT Preta Tamanho:M", "789116084035": "Cinta NiceT Preta Tamanho:G", "789116084042": "Cinta NiceT Preta Tamanho:GG", "789116084059": "Cinta NiceT Preta Tamanho:EG", "789116084066": "Cinta NiceT Preta Tamanho: EGG", "764460930689": "Cinta NiceT Bege Tamanho:P", "764460930696": "Cinta NiceT  Bege Tamanho:M", "764460930702": "Cinta NiceT Bege Tamanho:G", "764460930719": "Cinta NiceT Bege Tamanho:GG", "764460930726": "Cinta NiceT Bege Tamanho:EG", "764460930733": "Cinta NiceT BegeTamanho: EGG", "789116082864": "Cinta Boxer Preta Tamanho:PP", "789116082871": "Cinta Boxer Preta Tamanho:P", "789116082888": "Cinta Boxer Preta Tamanho:M", "789116082895": "Cinta Boxer Preta Tamanho:G", "789116082901": "Cinta Boxer Preta Tamanho:GG", "789116082918": "Cinta Boxer Preta Tamanho:EG", "789116082925": "Cinta Boxer Preta Tamanho:EGG", "789116082932": "Cinta Boxer Bege Tamanho:PP", "789116082949": "Cinta Boxer Bege Tamanho:P", "789116082956": "Cinta Boxer Bege Tamanho:M", "789116082963": "Cinta Boxer Bege Tamanho:G", "789116082970": "Cinta Boxer Bege Tamanho:GG", "789116082987": "Cinta Boxer Bege Tamanho:EG", "789116082994": "Cinta Boxer Bege Tamanho:EGG", "789116083656": "Cinta Strap Azul Marinho Tamanho:PP", "789116083663": "Cinta Strap Azul Marinho Tamanho:P", "789116083670": "Cinta Strap Azul Marinho Tamanho: M", "789116083687": "Cinta Strap Azul Marinho Tamanho:G", "789116083694": "Cinta Strap Azul Marinho Tamanho:GG", "789116083700": "Cinta Strap Azul Marinho Tamanho:EG", "789116083717": "Cinta Strap Azul Marinho Tamanho:EGG", "789116082819": "Cinta Basica Preta Tamanho:P", "789116082826": "Cinta Basica Preta Tamanho:M", "789116082833": "Cinta Basica Preta Tamanho:G", "789116082840": "Cinta Basica Preta Tamanho:GG", "789116082857": "Cinta Basica Preta Tamanho:EG", "789116084998": "Cinta Basica Preta Tamanho:EGG", "764460932287": "Cinta Strap Preta Tamanho:PP", "764460932294": "Cinta Strap Preta Tamanho:P", "764460932300": "Cinta Strap Preta Tamanho:M", "764460932317": "Cinta Strap Preta Tamanho:G", "764460932324": "Cinta Strap Preta Tamanho:GG", "764460932331": "Cinta Strap Preta Tamanho:EG", "764460932348": "Cinta Strap Preta Tamanho:EGG", "712123637": "Embalagem de cueca 15cm", "712123638": "Embalagem 23cm", "789116084127": "Calcinha Aquendar Preta Tamanho:P", "789116084134": "Calcinha Aquendar Preta Tamanho:M", "789116084141": "Calcinha Aquendar Preta Tamanho:G", "789116084158": "Calcinha Aquendar Preta Tamanho:GG", "789116084561": "Calcinha Aquendar Satim Tamanho:P", "789116084578": "Calcinha Aquendar Satim Tamanho:M", "789116084585": "Calcinha Aquendar Satim Tamanho:G", "789116084592": "Calcinha Aquendar Satim Tamanho:GG", "789116084172": "Calcinha Aquendar Bordo Tamanho:P", "789116084189": "Calcinha Aquendar Bordo Tamanho:M", "789116084196": "Calcinha Aquendar Bordo Tamanho:G", "789116084202": "Calcinha Aquendar Bordo Tamanho:GG", "789116084219": "Calcinha Aquendar Perola Tamanho:P", "789116084226": "Calcinha Aquendar Perola Tamanho:M", "789116084233": "Calcinha Aquendar Perola Tamanho:G", "789116084240": "Calcinha Aquendar Perola Tamanho:GG", "789116083793": "Volume BlackT", "789116084394": "Bolsa King", "7898945746373": "Shampoo Bomba (Barba Forte) 250ml", "7898945746656": "Tônico Atomic (Barba Forte)", "7898495414623": "Semen Lub Tradicional - Gel Lubrificante 100g (Adao e Eva)", "7899702311728": "Semen Lub Morango - Gel Lubrificante 100g (Adao e Eva)", "7899702310295": "Lubrificante Menta 200g (Chillies)", "789970309978": "Lubrificante Algodão Doce e Chiclete 200g (Chillies)", "7896733601477": "Lubrificante Neutro 15ml (Chillies)", "7908484001151": "Jatos Ingula Black Ice 15ml (ForSexy)", "7896523206790": "Lubrificante K-Med - 50g", "7908484003131": "Lub ANTIGO", "7908484001540": "Splash lubrificante siliconado 30ml (ForSexy)", "7908484002370": "AhNow Arraso 18g (ForSexy)", "7908484002004": "50 Tons Gel 18g (ForSexy)", "7908484000918": "Skenta Sfria Gel 18g (ForSexy)", "7898079000235": "Preservativo Prudence Neon", "7896007200351": "Preservativo ActionMax Texturizado 3un - Blowtex", "7896007200313": "Preservativo Lubrificado Tradicional 3un - Blowtex", "7898079000501": "Preservativo Caipirinha ANTIGO", "7896007200344": "Preservativo Sabor Menta 3un - Blowtex", "7898079001355": "Preservativo Prudence Chiclete (NAO COMPRAR)", "7898079005728": "Lenço Umidecido 20un - Prudence", "7898495418034": "Talco Mentolado para CyberSkin - 30g (Adao e Eva)", "7898450812921": "Love Cleaner - Higienizador de Sex Toys 100ml (Adao e Eva)", "764460930504": "Estojo", "9788554543440": "Livro", "712123636": "Embalagem Packer Pequena", "712123635": "Embalagem Packer Grande", "764460930399": "Vertebra Articulada Allday", "764460930788": "Vertebra Articulada Mr flex", "764460931518": "Vertebra Articulada Trex", "764460931525": "Vertebra Articulada Mr long", "764460931532": "Vertebra Articulada Bmonster", "764460932690": "Vertebra Articulada MrClone/ 20 dias", "764460930405": "Pump P", "764460930412": "Pump M", "764460930429": "Pump G", "764460930764": "Vibra-Packer", "764460932355": "Algema", "764460939972": "PocketPee Urinário", "789116084165": "Bandeira Trans", "764460930597": "Bandeira LGBTQI", "764460930481": "Bandeira Genderqueer", "764460930474": "Bandeira Assexual", "764460930436": "Bandeira Pansexual", "764460930467": "Bandeira Intersexo", "764460930450": "Bandeira Não Binarie", "764460930443": "Bandeira Bissexual", "764460930566": "Toalha LGBT", "764460930580": "Toalha LGBT Camuflada", "764460930573": "Toalha Trans", "764460930559": "Toalha Trans Camuflada", "764460931068": "Tape 5cm A", "764460931075": "Tape 5cm B", "764460931082": "Tape 5cm C", "764460931099": "Tape 5cm Preto", "764460931105": "Tape 10cm A", "764460931112": "Tape 10cm B", "764460931129": "Tape 10cm C", "764460931136": "Tape 10cm Preto", "789116080129": "Packer Allday Cor:Azul", "789116080006": "Packer Allday Cor:1", "789116080013": "Packer Allday Cor:2", "764460931051": "Packer Allday Cor:3", "789116080037": "Packer Allday Cor:4", "789116080044": "Packer Allday Cor:5", "789116080051": "Packer Allday Cor:6", "789116080587": "Packer Bmonster Cor:Azul", "789116080464": "Packer Bmonster Cor:1", "789116080471": "Packer Bmonster Cor:2", "789116080488": "Packer Bmonster Cor:3", "789116080495": "Packer Bmonster Cor:4", "789116080501": "Packer Bmonster Cor:5", "789116080518": "Packer Bmonster Cor:6", "764460931969": "Packer Broll Cor:Azul", "764460932683": "Packer FireRex com pintura Cor:Azul", "764460932201": "Packer FireRoll com pintura Cor:Azul", "764460930153": "Packer GrowUp Cor:1", "764460930160": "Packer GrowUp Cor:2", "764460930177": "Packer GrowUp Cor:3", "764460930184": "Packer GrowUp Cor:4", "764460930191": "Packer GrowUp Cor:5", "764460930207": "Packer GrowUp Cor:6", "789116080655": "Packer KingS Cor:Azul", "764460930139": "Packer KMagic Cor:Azul", "789116080259": "Packer Mr Flex Cor:Azul", "789116080136": "Packer Mr Flex Cor:1", "789116080143": "Packer Mr Flex Cor:2", "789116080150": "Packer Mr Flex Cor:3", "789116080167": "Packer Mr Flex Cor:4", "789116080174": "Packer Mr Flex Cor:5", "789116080181": "Packer Mr Flex Cor:6", "789116080457": "Packer Mr Long Cor:Azul", "764460931778": "Packer Peti Cor:1", "764460931785": "Packer Peti Cor:2", "764460931792": "Packer Peti Cor:3", "764460931808": "Packer Peti Cor:4", "764460931815": "Packer Peti Cor:5", "764460931822": "Packer Peti Cor:6", "764460932430": "Packer Plufin Cor:1", "764460932447": "Packer Plufin Cor:2", "764460932454": "Packer Plufin Cor:3", "764460932461": "Packer Plufin Cor:4", "764460932478": "Packer Plufin Cor:5", "764460932485": "Packer Plufin Cor:6", "764460930672": "Packer PrinceSx Cor:Azul", "789116084080": "Packer STP Cor:Azul", "789116083038": "Packer STP Cor:1", "789116083045": "Packer STP Cor:2", "789116083052": "Packer STP Cor:3", "789116083069": "Packer STP Cor:4", "789116083076": "Packer STP Cor:5", "789116083083": "Packer STP Cor:6", "789116080389": "Packer Trex Cor:Azul", "789116080266": "Packer Trex Cor:1", "789116080273": "Packer Trex Cor:2", "789116080280": "Packer Trex Cor:3", "789116080297": "Packer Trex Cor:4", "789116080303": "Packer Trex Cor:5", "789116080310": "Packer Trex Cor:6", "789116083021": "Packer Xmall Cor:Azul", "789116080662": "Packer Xmall Cor:1", "789116080679": "Packer Xmall Cor:2", "789116080686": "Packer Xmall Cor:3", "789116080693": "Packer Xmall Cor:4", "789116080709": "Packer Xmall Cor:5", "789116080716": "Packer Xmall Cor:6", "764460931044": "Nariz Silicone", "764460930757": "Orelha Silicone", "764460930146": "SexBall", "764460930603": "Sutura de Silicone", "789116080068": "Packer Allday com Pintura Cor:1", "789116080075": "Packer Allday com Pintura Cor:2", "789116080082": "Packer Allday com Pintura Cor:3", "789116080099": "Packer Allday com Pintura Cor:4", "789116080105": "Packer Allday com Pintura Cor:5", "789116080112": "Packer Allday com Pintura Cor:6", "789116080525": "Packer Bmonster com Pintura Cor:1", "789116080532": "Packer Bmonster com Pintura Cor:2", "789116080549": "Packer Bmonster com Pintura Cor:3", "789116080556": "Packer Bmonster com Pintura Cor:4", "789116080563": "Packer Bmonster com Pintura Cor:5", "789116080570": "Packer Bmonster com Pintura Cor:6", "764460931907": "Packer Broll com pintura Cor:1", "764460931914": "Packer Broll com pintura Cor:2", "764460931921": "Packer Broll com pintura Cor:3", "764460931938": "Packer Broll com pintura Cor:4", "764460931945": "Packer Broll com pintura Cor:5", "764460931952": "Packer Broll com pintura Cor:6", "764460932621": "Packer FireRex com pintura Cor:1", "764460932638": "Packer FireRex com pintura Cor:2", "764460932645": "Packer FireRex com pintura Cor:3", "764460932652": "Packer FireRex com pintura Cor:4", "764460932669": "Packer FireRex com pintura Cor:5", "764460932676": "Packer FireRex com pintura Cor:6", "764460932140": "Packer FireRoll com pintura Cor:1", "764460932157": "Packer FireRoll com pintura Cor:2", "764460932164": "Packer FireRoll com pintura Cor:3", "764460932171": "Packer FireRoll com pintura Cor:4", "764460932188": "Packer FireRoll com pintura Cor:5", "764460932195": "Packer FireRoll com pintura Cor:6", "764460930214": "Packer GrowUp com Pintura Cor:1", "764460930221": "Packer GrowUp com Pintura Cor:2", "764460930238": "Packer GrowUp com Pintura Cor:3", "764460930245": "Packer GrowUp com Pintura Cor:4", "764460930252": "Packer GrowUp com Pintura Cor:5", "764460930269": "Packer GrowUp com Pintura Cor:6", "789116080594": "Packer KingS com Pintura Cor:1", "789116080600": "Packer KingS com Pintura Cor:2", "789116080617": "Packer KingS com Pintura Cor:3", "789116080624": "Packer KingS com Pintura Cor:4", "789116080631": "Packer KingS com Pintura Cor:5", "789116080648": "Packer KingS com Pintura Cor:6", "764460930078": "Packer KMagic com Pintura Cor:1", "764460930085": "Packer KMagic com Pintura Cor:2", "764460930092": "Packer KMagic com Pintura Cor:3", "764460930108": "Packer KMagic com Pintura Cor:4", "764460930115": "Packer KMagic com Pintura Cor:5", "764460930122": "Packer KMagic com Pintura Cor:6", "764460932553": "Packer Mr CLONE com Pintura Cor:1", "764460932560": "Packer Mr CLONE com Pintura Cor:2", "764460932577": "Packer Mr CLONE com Pintura Cor:3", "764460932584": "Packer Mr CLONE com Pintura Cor:4", "764460932591": "Packer Mr CLONE com Pintura Cor:5", "764460932607": "Packer Mr CLONE com Pintura Cor:6", "789116080198": "Packer Mr Flex com Pintura Cor:1", "789116080204": "Packer Mr Flex com Pintura Cor:2", "789116080211": "Packer Mr Flex com Pintura Cor:3", "789116080228": "Packer Mr Flex com Pintura Cor:4", "789116080235": "Packer Mr Flex com Pintura Cor:5", "789116080242": "Packer Mr Flex com Pintura Cor:6", "789116080396": "Packer Mr Long com Pintura Cor:1", "789116080402": "Packer Mr Long com Pintura Cor:2", "789116080419": "Packer Mr Long com Pintura Cor:3", "789116080426": "Packer Mr Long com Pintura Cor:4", "789116080433": "Packer Mr Long com Pintura Cor:5", "789116080440": "Packer Mr Long com Pintura Cor:6", "789116083090": "Packer STP com Pintura Cor:1", "789116083106": "Packer STP com Pintura Cor:2", "789116083113": "Packer STP com Pintura Cor:3", "789116083120": "Packer STP com Pintura Cor:4", "789116083137": "Packer STP com Pintura Cor:5", "789116083298": "Packer STP com Pintura Cor:6", "764460930740": "Packer SuperUp com Pintura Cor:1", "764460930283": "Packer SuperUp com Pintura Cor:2", "764460930290": "Packer SuperUp com Pintura Cor:3", "764460930276": "Packer SuperUp com Pintura Cor:4", "764460930306": "Packer SuperUp com Pintura Cor:5", "764460930313": "Packer SuperUp com Pintura Cor:6", "789116080327": "Packer Trex com Pintura Cor:1", "789116080334": "Packer Trex com Pintura Cor:2", "789116080341": "Packer Trex com Pintura Cor:3", "789116080358": "Packer Trex com Pintura Cor:4", "789116080365": "Packer Trex com Pintura Cor:5", "789116080372": "Packer Trex com Pintura Cor:6", "789116080723": "Packer Xmall com Pintura Cor:1", "789116080730": "Packer Xmall com Pintura Cor:2", "789116080747": "Packer Xmall com Pintura Cor:3", "789116080754": "Packer Xmall com Pintura Cor:4", "789116083007": "Packer Xmall com Pintura Cor:5", "789116083014": "Packer Xmall com Pintura Cor:6", "NFSHBRL1VN": "Packer Broll com pintura Cor:1 + Vertebra NewZ", "NFSHBRL2VN": "Packer Broll com pintura Cor:2 + Vertebra NewZ", "NFSHBRL3VN": "Packer Broll com pintura Cor:3 + Vertebra NewZ", "NFSHBRL4VN": "Packer Broll com pintura Cor:4 + Vertebra NewZ", "NFSHBRL5VN": "Packer Broll com pintura Cor:5 + Vertebra NewZ", "NFSHBRL6VN": "Packer Broll com pintura Cor:6 + Vertebra NewZ", "NFSHBRLAZVN": "Packer Broll com pintura Cor: AZUL + Vertebra NewZ", "NFSHFIREC1XPP": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta XPP", "NFSHFIREC1PP": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta PP", "NFSHFIREC1P": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta P", "NFSHFIREC1M": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta M", "NFSHFIREC1G": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta G", "NFSHFIREC1GG": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta GG", "NFSHFIREC1EG": "Packer FireRoll com pintura Cor:1 + NewZ + TransT Preta EG", "NFSHFIREC2XPP": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta XPP", "NFSHFIREC2PP": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta PP", "NFSHFIREC2P": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta P", "NFSHFIREC2M": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta M", "NFSHFIREC2G": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta G", "NFSHFIREC2GG": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta GG", "NFSHFIREC2EG": "Packer FireRoll com pintura Cor:2 + NewZ + TransT Preta EG", "NFSHFIREC3XPP": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta XPP", "NFSHFIREC3PP": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta PP", "NFSHFIREC3P": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta P", "NFSHFIREC3M": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta M", "NFSHFIREC3G": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta G", "NFSHFIREC3GG": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta GG", "NFSHFIREC3EG": "Packer FireRoll com pintura Cor:3 + NewZ + TransT Preta EG", "NFSHFIREC4XPP": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta XPP", "NFSHFIREC4PP": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta PP", "NFSHFIREC4P": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta P", "NFSHFIREC4M": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta M", "NFSHFIREC4G": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta G", "NFSHFIREC4GG": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta GG", "NFSHFIREC4EG": "Packer FireRoll com pintura Cor:4 + NewZ + TransT Preta EG", "NFSHFIREC5XPP": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta XPP", "NFSHFIREC5PP": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta PP", "NFSHFIREC5P": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta P", "NFSHFIREC5M": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta M", "NFSHFIREC5G": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta G", "NFSHFIREC5GG": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta GG", "NFSHFIREC5EG": "Packer FireRoll com pintura Cor:5 + NewZ + TransT Preta EG", "NFSHFIREC6XPP": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta XPP", "NFSHFIREC6PP": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta PP", "NFSHFIREC6P": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta P", "NFSHFIREC6M": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta M", "NFSHFIREC6G": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta G", "NFSHFIREC6GG": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta GG", "NFSHFIREC6EG": "Packer FireRoll com pintura Cor:6 + NewZ + TransT Preta EG", "NFSHFREXC1XPP": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta XPP", "NFSHFREXC1PP": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta PP", "NFSHFREXC1P": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta P", "NFSHFREXC1M": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta M", "NFSHFREXC1G": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta G", "NFSHFREXC1GG": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta GG", "NFSHFREXC1EG": "Packer FireRex com pintura Cor:1 + NewZ + TransT Preta EG", "NFSHFREXC2XPP": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta XPP", "NFSHFREXC2PP": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta PP", "NFSHFREXC2P": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta P", "NFSHFREXC2M": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta M", "NFSHFREXC2G": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta G", "NFSHFREXC2GG": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta GG", "NFSHFREXC2EG": "Packer FireRex com pintura Cor:2 + NewZ + TransT Preta EG", "NFSHFREXC3XPP": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta XPP", "NFSHFREXC3PP": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta PP", "NFSHFREXC3P": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta P", "NFSHFREXC3M": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta M", "NFSHFREXC3G": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta G", "NFSHFREXC3GG": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta GG", "NFSHFREXC3EG": "Packer FireRex com pintura Cor:3 + NewZ + TransT Preta EG", "NFSHFREXC4XPP": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta XPP", "NFSHFREXC4PP": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta PP", "NFSHFREXC4P": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta P", "NFSHFREXC4M": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta M", "NFSHFREXC4G": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta G", "NFSHFREXC4GG": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta GG", "NFSHFREXC4EG": "Packer FireRex com pintura Cor:4 + NewZ + TransT Preta EG", "NFSHFREXC5XPP": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta XPP", "NFSHFREXC5PP": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta PP", "NFSHFREXC5P": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta P", "NFSHFREXC5M": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta M", "NFSHFREXC5G": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta G", "NFSHFREXC5GG": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta GG", "NFSHFREXC5EG": "Packer FireRex com pintura Cor:5 + NewZ + TransT Preta EG", "NFSHFREXC6XPP": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta XPP", "NFSHFREXC6PP": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta PP", "NFSHFREXC6P": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta P", "NFSHFREXC6M": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta M", "NFSHFREXC6G": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta G", "NFSHFREXC6GG": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta GG", "NFSHFREXC6EG": "Packer FireRex com pintura Cor:6 + NewZ + TransT Preta EG", "NFSHALLD1VA": "Packer Allday com Pintura Cor:1 + Vert Articulada", "NFSHALLD1VN": "Packer Allday com Pintura Cor:1 + NewZ", "NFSHALLD1V2": "Packer Allday com Pintura Cor:1 + As duas Vértebras", "NFSHALLD2VA": "Packer Allday com Pintura Cor:2 + Vert Articulada", "NFSHALLD2VN": "Packer Allday com Pintura Cor:2 + NewZ", "NFSHALLD2V2": "Packer Allday com Pintura Cor:2 + As duas Vértebras", "NFSHALLD3VA": "Packer Allday com Pintura Cor:3 + Vert Articulada", "NFSHALLD3VN": "Packer Allday com Pintura Cor:3 + NewZ", "NFSHALLD3V2": "Packer Allday com Pintura Cor:3 + As duas Vértebras", "NFSHALLD4VA": "Packer Allday com Pintura Cor:4 + Vert Articulada", "NFSHALLD4VN": "Packer Allday com Pintura Cor:4 + NewZ", "NFSHALLD4V2": "Packer Allday com Pintura Cor:4 + As duas Vértebras", "NFSHALLD5VA": "Packer Allday com Pintura Cor:5 + Vert Articulada", "NFSHALLD5VN": "Packer Allday com Pintura Cor:5 + NewZ", "NFSHALLD5V2": "Packer Allday com Pintura Cor:5 + As duas Vértebras", "NFSHALLD6VA": "Packer Allday com Pintura Cor:6 + Vert Articulada", "NFSHALLD6VN": "Packer Allday com Pintura Cor:6 + NewZ", "NFSHALLD6V2": "Packer Allday com Pintura Cor:6 + As duas Vértebras", "NFSHALLDAZVA": "Packer Allday com Pintura Cor:AZUL + Vert Articulada", "NFSHALLDAZVN": "Packer Allday com Pintura Cor:AZUL + NewZ", "NFSHALLDAZV2": "Packer Allday com Pintura Cor:AZUL + As duas Vértebras", "NFSHTRX1VA": "Packer TRex com Pintura Cor:1 + Vert Articulada", "NFSHTRX1VN": "Packer TRex com Pintura Cor:1 + NewZ", "NFSHTRX1V2": "Packer TRex com Pintura Cor:1 + As duas Vértebras", "NFSHTRX2VA": "Packer TRex com Pintura Cor:2 + Vert Articulada", "NFSHTRX2VN": "Packer TRex com Pintura Cor:2 + NewZ", "NFSHTRX2V2": "Packer TRex com Pintura Cor:2 + As duas Vértebras", "NFSHTRX3VA": "Packer TRex com Pintura Cor:3 + Vert Articulada", "NFSHTRX3VN": "Packer TRex com Pintura Cor:3 + NewZ", "NFSHTRX3V2": "Packer TRex com Pintura Cor:3 + As duas Vértebras", "NFSHTRX4VA": "Packer TRex com Pintura Cor:4 + Vert Articulada", "NFSHTRX4VN": "Packer TRex com Pintura Cor:4 + NewZ", "NFSHTRX4V2": "Packer TRex com Pintura Cor:4 + As duas Vértebras", "NFSHTRX5VA": "Packer TRex com Pintura Cor:5 + Vert Articulada", "NFSHTRX5VN": "Packer TRex com Pintura Cor:5 + NewZ", "NFSHTRX5V2": "Packer TRex com Pintura Cor:5 + As duas Vértebras", "NFSHTRX6VA": "Packer TRex com Pintura Cor:6 + Vert Articulada", "NFSHTRX6VN": "Packer TRex com Pintura Cor:6 + NewZ", "NFSHTRX6V2": "Packer TRex com Pintura Cor:6 + As duas Vértebras", "NFSHTRXAZVA": "Packer TRex com Pintura Cor:AZUL + Vert Articulada", "NFSHTRXAZVN": "Packer TRex com Pintura Cor:AZUL + NewZ", "NFSHTRXAZV2": "Packer TRex com Pintura Cor:AZUL + As duas Vértebras", "NFSHMRF1VA": "Packer Mr Flex com Pintura Cor:1 + Vert Articulada", "NFSHMRF1VN": "Packer Mr Flex com Pintura Cor:1 + NewZ", "NFSHMRF1V2": "Packer Mr Flex com Pintura Cor:1 + As duas Vértebras", "NFSHMRF2VA": "Packer Mr Flex com Pintura Cor:2 + Vert Articulada", "NFSHMRF2VN": "Packer Mr Flex com Pintura Cor:2 + NewZ", "NFSHMRF2V2": "Packer Mr Flex com Pintura Cor:2 + As duas Vértebras", "NFSHMRF3VA": "Packer Mr Flex com Pintura Cor:3 + Vert Articulada", "NFSHMRF3VN": "Packer Mr Flex com Pintura Cor:3 + NewZ", "NFSHMRF3V2": "Packer Mr Flex com Pintura Cor:3 + As duas Vértebras", "NFSHMRF4VA": "Packer Mr Flex com Pintura Cor:4 + Vert Articulada", "NFSHMRF4VN": "Packer Mr Flex com Pintura Cor:4 + NewZ", "NFSHMRF4V2": "Packer Mr Flex com Pintura Cor:4 + As duas Vértebras", "NFSHMRF5VA": "Packer Mr Flex com Pintura Cor:5 + Vert Articulada", "NFSHMRF5VN": "Packer Mr Flex com Pintura Cor:5 + NewZ", "NFSHMRF5V2": "Packer Mr Flex com Pintura Cor:5 + As duas Vértebras", "NFSHMRF6VA": "Packer Mr Flex com Pintura Cor:6 + Vert Articulada", "NFSHMRF6VN": "Packer Mr Flex com Pintura Cor:6 + NewZ", "NFSHMRF6V2": "Packer Mr Flex com Pintura Cor:6 + As duas Vértebras", "NFSHMRFAZVA": "Packer Mr Flex com Pintura Cor:AZUL + Vert Articulada", "NFSHMRFAZVN": "Packer Mr Flex com Pintura Cor:AZUL + NewZ", "NFSHMRFAZV2": "Packer Mr Flex com Pintura Cor:AZUL + As duas Vértebras", "NFSHMRL1VA": "Packer Mr Long com Pintura Cor:1 + Vert Articulada", "NFSHMRL1VN": "Packer Mr Long com Pintura Cor:1 + NewZ", "NFSHMRL1V2": "Packer Mr Long com Pintura Cor:1 + As duas Vértebras", "NFSHMRL2VA": "Packer Mr Long com Pintura Cor:2 + Vert Articulada", "NFSHMRL2VN": "Packer Mr Long com Pintura Cor:2 + NewZ", "NFSHMRL2V2": "Packer Mr Long com Pintura Cor:2 + As duas Vértebras", "NFSHMRL3VA": "Packer Mr Long com Pintura Cor:3 + Vert Articulada", "NFSHMRL3VN": "Packer Mr Long com Pintura Cor:3 + NewZ", "NFSHMRL3V2": "Packer Mr Long com Pintura Cor:3 + As duas Vértebras", "NFSHMRL4VA": "Packer Mr Long com Pintura Cor:4 + Vert Articulada", "NFSHMRL4VN": "Packer Mr Long com Pintura Cor:4 + NewZ", "NFSHMRL4V2": "Packer Mr Long com Pintura Cor:4 + As duas Vértebras", "NFSHMRL5VA": "Packer Mr Long com Pintura Cor:5 + Vert Articulada", "NFSHMRL5VN": "Packer Mr Long com Pintura Cor:5 + NewZ", "NFSHMRL5V2": "Packer Mr Long com Pintura Cor:5 + As duas Vértebras", "NFSHMRL6VA": "Packer Mr Long com Pintura Cor:6 + Vert Articulada", "NFSHMRL6VN": "Packer Mr Long com Pintura Cor:6 + NewZ", "NFSHMRL6V2": "Packer Mr Long com Pintura Cor:6 + As duas Vértebras", "NFSHMRLAZVA": "Packer Mr Long com Pintura Cor:AZUL + Vert Articulada", "NFSHMRLAZVN": "Packer Mr Long com Pintura Cor:AZUL + NewZ", "NFSHMRLAZV2": "Packer Mr Long com Pintura Cor:AZUL + As duas Vértebras", "NFSHPRN1VN": "Packer PrinceSex com pintura Cor:1 + Vertebra NewZ", "NFSHPRN2VN": "Packer PrinceSex com pintura Cor:2 + Vertebra NewZ", "NFSHPRN3VN": "Packer PrinceSex com pintura Cor:3 + Vertebra NewZ", "NFSHPRN4VN": "Packer PrinceSex com pintura Cor:4 + Vertebra NewZ", "NFSHPRN5VN": "Packer PrinceSex com pintura Cor:5 + Vertebra NewZ", "NFSHPRN6VN": "Packer PrinceSex com pintura Cor:6 + Vertebra NewZ", "NFSHPRNAZVN": "Packer PrinceSex com pintura Cor:AZUL + Vertebra NewZ", "NFSHKNG1VN": "Packer KingSex com pintura Cor:1 + Vertebra NewZ", "NFSHKNG2VN": "Packer KingSex com pintura Cor:2 + Vertebra NewZ", "NFSHKNG3VN": "Packer KingSex com pintura Cor:3 + Vertebra NewZ", "NFSHKNG4VN": "Packer KingSex com pintura Cor:4 + Vertebra NewZ", "NFSHKNG5VN": "Packer KingSex com pintura Cor:5 + Vertebra NewZ", "NFSHKNG6VN": "Packer KingSex com pintura Cor:6 + Vertebra NewZ", "NFSHKNGAZVN": "Packer KingSex com pintura Cor:AZUL + Vertebra NewZ", "NFSHBM1VA": "Packer BMonster com Pintura Cor:1 + Vert Articulada", "NFSHBM1VN": "Packer BMonster com Pintura Cor:1 + NewZ", "NFSHBM1V2": "Packer BMonster com Pintura Cor:1 + As duas Vértebras", "NFSHBM2VA": "Packer BMonster com Pintura Cor:2 + Vert Articulada", "NFSHBM2VN": "Packer BMonster com Pintura Cor:2 + NewZ", "NFSHBM2V2": "Packer BMonster com Pintura Cor:2 + As duas Vértebras", "NFSHBM3VA": "Packer BMonster com Pintura Cor:3 + Vert Articulada", "NFSHBM3VN": "Packer BMonster com Pintura Cor:3 + NewZ", "NFSHBM3V2": "Packer BMonster com Pintura Cor:3 + As duas Vértebras", "NFSHBM4VA": "Packer BMonster com Pintura Cor:4 + Vert Articulada", "NFSHBM4VN": "Packer BMonster com Pintura Cor:4 + NewZ", "NFSHBM4V2": "Packer BMonster com Pintura Cor:4 + As duas Vértebras", "NFSHBM5VA": "Packer BMonster com Pintura Cor:5 + Vert Articulada", "NFSHBM5VN": "Packer BMonster com Pintura Cor:5 + NewZ", "NFSHBM5V2": "Packer BMonster com Pintura Cor:5 + As duas Vértebras", "NFSHBM6VA": "Packer BMonster com Pintura Cor:6 + Vert Articulada", "NFSHBM6VN": "Packer BMonster com Pintura Cor:6 + NewZ", "NFSHBM6V2": "Packer BMonster com Pintura Cor:6 + As duas Vértebras", "NFSHBMAZVA": "Packer BMonster com Pintura Cor:AZUL + Vert Articulada", "NFSHBMAZVN": "Packer BMonster com Pintura Cor:AZUL + NewZ", "NFSHBMAZV2": "Packer BMonster com Pintura Cor:AZUL + As duas Vértebras", "764460930320": "Vértebra NewZ - Allday", "764460930337": "Vértebra NewZ - Mr Flex", "764460930344": "Vértebra NewZ - Trex", "764460930351": "Vértebra NewZ - Mr Long", "764460930368": "Vértebra NewZ - Bmonster", "764460930375": "Vértebra NewZ - Kmagic", "764460930382": "Vértebra NewZ - KingSex", "764460931037": "Vértebra NewZ - PrinceSex", "764460931976": "Vértebra NewZ - Broll", "764460932614": "Vértebra NewZ - Mr Clone", "KITSHTONC": "Kit Shampoo Bomba + Tônico", "764460933307": "Packer Replic com pintura + SenseX - Cor:1", "764460933314": "Packer Replic com pintura + SenseX - Cor:2", "764460933321": "Packer Replic com pintura + SenseX - Cor:3", "764460933338": "Packer Replic com pintura + SenseX - Cor:4", "764460933345": "Packer Replic com pintura + SenseX - Cor:5", "764460933352": "Packer Replic com pintura + SenseX - Cor:6", "764460933369": "Packer Replic com pintura + SenseX - Cor:Azul"}
+;
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let shopeeData = null;
+let blingData  = null;
+
+// ── FILE HANDLERS ─────────────────────────────────────────────────────────────
+function colVal(row, name) {
+  // case-insensitive column lookup
+  const key = Object.keys(row).find(k => k.trim().toLowerCase() === name.trim().toLowerCase());
+  return key !== undefined ? (row[key] ?? '') : '';
+}
+
+function findCol(headers, ...parts) {
+  // find a header containing all given parts (case-insensitive)
+  return headers.find(h =>
+    parts.every(p => h.toLowerCase().includes(p.toLowerCase()))
+  ) || null;
+}
+
+document.getElementById('file-shopee').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  document.getElementById('name-shopee').textContent = file.name;
+  document.getElementById('card-shopee').classList.add('ready');
+  const ab = await file.arrayBuffer();
+  const wb = XLSX.read(ab, {type:'array', raw:false, cellDates:true, cellNF:false});
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  shopeeData = XLSX.utils.sheet_to_json(ws, {defval:'', raw:false});
+  checkReady();
+});
+
+document.getElementById('file-bling').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  document.getElementById('name-bling').textContent = file.name;
+  document.getElementById('card-bling').classList.add('ready');
+  const text = await file.text();
+  const parsed = Papa.parse(text, {header:true, skipEmptyLines:true, encoding:'UTF-8'});
+  // fix BOM in first key
+  const rows = parsed.data.map(row => {
+    const fixed = {};
+    for (const [k,v] of Object.entries(row)) {
+      const cleanKey = k.replace(/^\uFEFF/, '').replace(/^"|"$/g,'').trim();
+      fixed[cleanKey] = (v||'').trim();
+    }
+    return fixed;
+  });
+  blingData = rows;
+  checkReady();
+});
+
+function checkReady() {
+  document.getElementById('btn-generate').disabled = !(shopeeData && blingData);
+}
+
+// ── BUILD BLING LOOKUP ────────────────────────────────────────────────────────
+function buildBlingLookup(rows) {
+  // name → bling number
+  const byName = {};
+  // shopee id → bling number
+  const byShopeeId = {};
+
+  for (const r of rows) {
+    const num = (r['Número pedido'] || r['Numero pedido'] || '').trim();
+    if (!num) continue;
+
+    // by name (Nome Comprador and Nome Entrega)
+    for (const col of ['Nome Comprador','Nome Entrega']) {
+      const n = (r[col]||'').trim().toLowerCase();
+      if (n) byName[n] = num;
+    }
+
+    // by shopee order id in Observações
+    const obs = (r['Observações'] || r['Observacoes'] || '').trim();
+    const m = obs.match(/N[ºo°]\s*Pedido\s+Loja\s*[:\-]\s*([A-Z0-9]+)/i);
+    if (m) byShopeeId[m[1].trim()] = num;
+  }
+  return { byName, byShopeeId };
+}
+
+// ── GENERATE ──────────────────────────────────────────────────────────────────
+function generate() {
+  setStatus('info','⏳ Processando pedidos...');
+  setTimeout(() => {
+    try { _generate(); } catch(err) { setStatus('error','Erro: '+err.message); console.error(err); }
+  }, 50);
+}
+
+function _generate() {
+  const { byName, byShopeeId } = buildBlingLookup(blingData);
+
+  // Filter shopee rows
+  const filtered = shopeeData.filter(row => {
+    const envio   = (colVal(row,'Opção de envio')||'').trim();
+    const status  = (colVal(row,'Status do pedido')||'').trim();
+    const rastr   = (colVal(row,'Número de rastreamento')||'').trim();
+    return envio === 'Shopee Xpress'
+        && status === 'A Enviar'
+        && rastr  === '';
+  });
+
+  if (filtered.length === 0) {
+    setStatus('warn','⚠️ Nenhum pedido encontrado com os filtros: Shopee Xpress + A Enviar + sem rastreamento.');
+    return;
+  }
+
+  // Group by order ID
+  const orders = {};
+  for (const row of filtered) {
+    const id = (colVal(row,'ID do pedido')||'').trim();
+    if (!orders[id]) {
+      orders[id] = {
+        id,
+        nome:     (colVal(row,'Nome do destinatário')||'').trim(),
+        usuario:  (colVal(row,'Nome de usuário (comprador)')||'').trim(),
+        uf:       (colVal(row,'UF')||'').trim(),
+        items:    [],
+      };
+    }
+    const sku  = (colVal(row,'Número de referência SKU')||'').trim();
+    const qtd  = parseInt(colVal(row,'Quantidade')||'1',10)||1;
+    orders[id].items.push({ sku, qtd });
+  }
+
+  // Attach bling numbers
+  for (const o of Object.values(orders)) {
+    const nameKey = o.nome.toLowerCase();
+    let blingNum = byShopeeId[o.id] || byName[nameKey] || null;
+    // fuzzy: try partial name match
+    if (!blingNum) {
+      for (const [n,num] of Object.entries(byName)) {
+        if (nameKey.length > 4 && (n.includes(nameKey) || nameKey.includes(n))) {
+          blingNum = num; break;
+        }
+      }
+    }
+    o.blingNum = blingNum || '—';
+  }
+
+  // Render
+  const list = Object.values(orders);
+  const html = renderPages(list);
+  document.getElementById('print-area').innerHTML = html;
+  setStatus('ok', `✅ ${list.length} pedido(s) gerado(s). Clique em Imprimir (Ctrl+P) agora.`);
+  setTimeout(() => window.print(), 400);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderPages(orders) {
+  const pages = [];
+  for (let i = 0; i < orders.length; i += 8) {
+    const chunk = orders.slice(i, i+8);
+    // pad to 8 with empty slots for grid alignment
+    while (chunk.length < 8) chunk.push(null);
+    pages.push(`<div class="page">${chunk.map(o => o ? renderCard(o) : '<div></div>').join('')}</div>`);
+  }
+  return pages.join('\n');
+}
+
+function renderCard(o) {
+  const isSP = o.uf.toLowerCase().includes('paulo') || o.uf.toUpperCase() === 'SP';
+  const stateLabel = isSP ? 'São Paulo' : 'Outro Estado';
+  const stateClass = isSP ? '' : ' fora';
+
+  const itemsHtml = o.items.map(it => {
+    const nome = SKU_MAP[it.sku] || `<span class="unknown">SKU: ${it.sku || '?'}</span>`;
+    let qtyHtml;
+    if (it.qtd >= 2) {
+      qtyHtml = `<span class="qty-badge"><span class="qty-circle">${it.qtd}</span><span class="qty-un">un</span></span>`;
+    } else {
+      qtyHtml = `<span class="qty-badge"><span class="qty-plain">1</span><span class="qty-un">un</span></span>`;
+    }
+    return `<div class="card-item">${qtyHtml}<span class="item-name">${typeof nome === 'string' ? nome : nome}</span></div>`;
+  }).join('');
+
+  const user = o.usuario ? `@${o.usuario}` : '';
+
+  return `
+<div class="card">
+  <div class="card-top">
+    <span class="card-platform">SHOPEE</span>
+    <div class="card-ids">
+      <span class="card-bling">${escHtml(o.blingNum)}</span>
+      <span class="card-shopee-id">${escHtml(o.id)}</span>
+    </div>
+  </div>
+  <div class="card-items">${itemsHtml}</div>
+  <div class="card-footer">
+    <span class="card-state${stateClass}">${stateLabel}</span>
+    <div class="card-client">
+      <span class="client-name">${escHtml(o.nome)}</span>
+      <span class="client-user">${escHtml(user)}</span>
+    </div>
+  </div>
+</div>`;
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function setStatus(type, msg) {
+  const el = document.getElementById('status-bar');
+  el.className = type;
+  el.textContent = msg;
+}
+</script>
+</body>
+</html>

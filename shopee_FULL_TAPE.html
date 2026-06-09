@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopee · Vendas Full</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:#f5f5f7; --surface:#ffffff; --surface2:#f0f0f2; --border:#dde0e8;
+  --orange:#ee4d2d; --orange-dim:rgba(238,77,45,0.07); --orange-glow:rgba(238,77,45,0.18);
+  --text:#1a1d27; --muted:#888ea8; --dim:#555b7a;
+  --green:#16a34a; --green-dim:rgba(22,163,74,0.08);
+  --blue:#2563eb; --purple:#7c3aed; --yellow:#d97706;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;min-height:100vh;}
+body::before{display:none;}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px;position:relative;z-index:1;}
+
+header{padding:28px 0 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;}
+.logo{width:42px;height:42px;background:var(--orange);border-radius:10px;display:grid;place-items:center;
+  font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:#fff;
+  box-shadow:0 0 24px var(--orange-glow);flex-shrink:0;}
+header h1{font-size:19px;font-weight:700;letter-spacing:-.3px;}
+header h1 em{color:var(--orange);font-style:normal;}
+header p{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:3px;}
+
+/* UPLOAD */
+.upload-section{padding:24px 0 0;}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;}
+@media(max-width:600px){.upload-grid{grid-template-columns:1fr;}}
+.drop-zone{border:1.5px dashed var(--border);border-radius:14px;padding:26px 20px;text-align:center;
+  cursor:pointer;transition:all .22s ease;background:var(--surface);position:relative;overflow:hidden;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--orange);background:var(--orange-dim);
+  transform:translateY(-2px);box-shadow:0 8px 28px var(--orange-glow);}
+.drop-zone.loaded{border-color:var(--green);background:var(--green-dim);border-style:solid;}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dz-icon{font-size:26px;display:block;margin-bottom:8px;transition:transform .2s;}
+.drop-zone:hover .dz-icon{transform:scale(1.15);}
+.dz-label{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:3px;}
+.dz-sub{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;}
+.dz-fname{display:none;font-size:11px;font-family:'Space Mono',monospace;color:var(--green);margin-top:5px;word-break:break-all;}
+.dz-rows{display:none;font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px;}
+.drop-zone.loaded .dz-label{color:var(--green);}
+.drop-zone.loaded .dz-fname,.drop-zone.loaded .dz-rows{display:block;}
+.drop-zone.loaded .dz-sub{display:none;}
+
+/* CONFIG ROW */
+.config-row{
+  display:flex; align-items:flex-end; gap:12px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:18px 20px;
+  margin-bottom:16px; flex-wrap:wrap;
+}
+.config-group{ display:flex; flex-direction:column; gap:6px; }
+.config-label{
+  font-size:10px; font-family:'Space Mono',monospace;
+  color:var(--muted); text-transform:uppercase; letter-spacing:1px;
+}
+.month-picker{
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--text); font-family:'Sora',sans-serif; font-size:14px; font-weight:600;
+  padding:10px 14px; border-radius:10px; outline:none;
+  cursor:pointer; transition:border-color .2s; min-width:160px;
+  appearance:none; -webkit-appearance:none;
+}
+.month-picker:focus{ border-color:var(--orange); }
+.month-picker option{ background:var(--surface2); }
+
+.filter-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--orange-dim);border:1px solid rgba(238,77,45,.35);
+  color:var(--orange);font-size:11px;font-family:'Space Mono',monospace;
+  padding:5px 12px;border-radius:20px; white-space:nowrap; align-self:center;
+}
+
+/* BTN */
+.btn-run{
+  width:100%;padding:15px;background:var(--orange);color:#fff;
+  font-family:'Sora',sans-serif;font-size:15px;font-weight:700;
+  border:none;border-radius:12px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all .2s ease;box-shadow:0 4px 24px var(--orange-glow);margin-bottom:28px;
+}
+.btn-run:hover:not(:disabled){background:#d94424;transform:translateY(-1px);box-shadow:0 8px 32px var(--orange-glow);}
+.btn-run:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none;}
+
+/* ALERT */
+.alert{padding:12px 16px;border-radius:10px;font-size:13px;margin-bottom:14px;
+  display:flex;align-items:flex-start;gap:9px;line-height:1.5;}
+.alert-err {background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.3);color:#fca5a5;}
+.alert-warn{background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.3);color:#fcd34d;}
+.alert-ok  {background:rgba(34,197,94,.10); border:1px solid rgba(34,197,94,.3); color:#86efac;}
+
+/* DEDUP */
+.dedup-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+.dedup-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;
+  font-family:'Space Mono',monospace;padding:6px 13px;border-radius:20px;}
+.pill-warn{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:var(--yellow);}
+.pill-ok  {background:rgba(34,197,94,.10); border:1px solid rgba(34,197,94,.3); color:var(--green);}
+.pill-info{background:rgba(59,130,246,.10);border:1px solid rgba(59,130,246,.3);color:var(--blue);}
+
+/* STATS */
+.stats-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:28px;}
+@media(max-width:680px){.stats-bar{grid-template-columns:repeat(2,1fr);}}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 14px;position:relative;overflow:hidden;}
+.stat::after{content:'';position:absolute;bottom:0;left:0;height:2px;width:100%;background:var(--orange);
+  transform:scaleX(0);transform-origin:left;transition:transform .5s .1s ease;}
+.stat.bar::after{transform:scaleX(1);}
+.stat-lbl{font-size:10px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px;}
+.stat-val{font-size:24px;font-weight:700;font-family:'Space Mono',monospace;line-height:1;}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:4px;}
+.c-orange{color:var(--orange);}.c-green{color:var(--green);}.c-blue{color:var(--blue);}.c-yellow{color:var(--yellow);}
+
+/* TABLE */
+.sec-hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.sec-title{font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;
+  letter-spacing:1.5px;display:flex;align-items:center;gap:8px;}
+.sec-title::before{content:'';display:block;width:3px;height:13px;background:var(--orange);border-radius:2px;}
+.s-input{background:var(--surface);border:1px solid var(--border);color:var(--text);
+  font-family:'Sora',sans-serif;font-size:13px;padding:9px 13px;border-radius:8px;
+  outline:none;transition:border-color .2s;min-width:220px;}
+.s-input:focus{border-color:var(--orange);}
+.s-input::placeholder{color:var(--muted);}
+
+.products-grid{display:flex;flex-direction:column;gap:14px;}
+.product-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  animation:fadeUp .35s ease forwards;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.product-header{background:var(--surface2);padding:14px 20px;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+.product-name{font-weight:700;font-size:14px;color:var(--text);}
+.product-total{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--orange);white-space:nowrap;}
+.product-total span{font-size:11px;color:var(--muted);font-weight:400;margin-left:4px;}
+
+.var-table{width:100%;border-collapse:collapse;}
+.var-table th{padding:10px 20px;font-size:10px;font-family:'Space Mono',monospace;
+  color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;
+  border-bottom:1px solid var(--border);}
+.var-table th.right{text-align:right;}
+.var-table td{padding:12px 20px;border-bottom:1px solid rgba(42,47,66,.5);font-size:13px;vertical-align:middle;}
+.var-table tr:last-child td{border-bottom:none;}
+.var-table tr:hover td{background:rgba(238,77,45,.04);}
+.td-var{color:var(--dim);}
+.td-num{font-family:'Space Mono',monospace;text-align:right;}
+.td-num.a{color:var(--blue);}.td-num.b{color:var(--purple);}.td-num.total{color:var(--orange);font-size:16px;font-weight:700;}
+.bar-cell{width:140px;}
+.qty-bar-wrap{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.qty-bar{height:5px;background:var(--orange);border-radius:3px;min-width:3px;}
+.dash{color:var(--border);}
+.total-row td{background:rgba(238,77,45,.06);border-top:1px solid var(--border);}
+.total-row td:first-child{font-weight:700;font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+.empty{text-align:center;padding:52px 24px;color:var(--muted);}
+.empty .icon{font-size:36px;display:block;margin-bottom:12px;}
+
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(13,15,20,.88);
+  z-index:100;place-items:center;backdrop-filter:blur(4px);}
+.loading-overlay.on{display:grid;}
+.spinner{width:42px;height:42px;border:3px solid var(--border);border-top-color:var(--orange);
+  border-radius:50%;animation:spin .65s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-txt{font-size:12px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:12px;text-align:center;}
+.fade{animation:fadeUp .3s ease forwards;}
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">
+  <div>
+    <div style="display:flex;justify-content:center"><div class="spinner"></div></div>
+    <div class="loading-txt">Processando planilhas...</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">S</div>
+    <div>
+      <h1>Shopee · Vendas <em>Full</em></h1>
+      <p>Importe duas planilhas · deduplicação automática por ID do pedido</p>
+    </div>
+  </header>
+
+  <div style="margin-top:16px" id="alerts"></div>
+
+  <div class="upload-section">
+
+    <div class="upload-grid">
+      <div class="drop-zone" id="zone-a"
+           ondragover="dragOver(event,'a')" ondragleave="dragLeave('a')" ondrop="drop(event,'a')">
+        <input type="file" accept=".xlsx,.xls" onchange="fileSelect(event,'a')">
+        <span class="dz-icon">📋</span>
+        <div class="dz-label" id="lbl-a">Planilha A</div>
+        <div class="dz-sub">.xlsx · arraste ou clique</div>
+        <div class="dz-fname" id="fname-a"></div>
+        <div class="dz-rows" id="frows-a"></div>
+      </div>
+      <div class="drop-zone" id="zone-b"
+           ondragover="dragOver(event,'b')" ondragleave="dragLeave('b')" ondrop="drop(event,'b')">
+        <input type="file" accept=".xlsx,.xls" onchange="fileSelect(event,'b')">
+        <span class="dz-icon">📋</span>
+        <div class="dz-label" id="lbl-b">Planilha B</div>
+        <div class="dz-sub">.xlsx · arraste ou clique</div>
+        <div class="dz-fname" id="fname-b"></div>
+        <div class="dz-rows" id="frows-b"></div>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div class="config-row">
+      <div class="config-group">
+        <div class="config-label">📅 Mês de referência (Hora do pagamento)</div>
+        <select class="month-picker" id="month-picker">
+          <option value="">— Selecione o mês —</option>
+        </select>
+      </div>
+      <div class="filter-chip">⚡ Opção de Envio contém "Full"</div>
+    </div>
+
+    <button class="btn-run" id="btn-run" onclick="run()" disabled>
+      ▶ Calcular Vendas Full
+    </button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const FILES = { a: null, b: null };
+const COL_ENVIO    = 'Opção de envio';
+const COL_PRODUTO  = 'Nome do Produto';
+const COL_VARIACAO = 'Nome da variação';
+const COL_QTY      = 'Quantidade';
+const COL_ID       = 'ID do pedido';
+const COL_SKU      = 'Número de referência SKU';
+const COL_PGTO     = 'Hora do pagamento do pedido';
+
+// ── Populate month picker from both loaded files ──────────────────────────────
+function rebuildMonthPicker() {
+  const monthsSet = new Set();
+  ['a','b'].forEach(id => {
+    if (!FILES[id]) return;
+    FILES[id].forEach(r => {
+      const raw = String(r[COL_PGTO] || '').trim();
+      const m = raw.match(/^(\d{4}-\d{2})/);
+      if (m) monthsSet.add(m[1]);
+    });
+  });
+
+  const sorted = [...monthsSet].sort().reverse(); // mais recente primeiro
+  const sel = document.getElementById('month-picker');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— Selecione o mês —</option>';
+  sorted.forEach(ym => {
+    const [y, mo] = ym.split('-');
+    const label = new Date(+y, +mo - 1, 1).toLocaleDateString('pt-BR', { month:'long', year:'numeric' });
+    const opt = document.createElement('option');
+    opt.value = ym;
+    opt.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+    sel.appendChild(opt);
+  });
+  // restore previous selection if still available
+  if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  else if (sorted.length === 1) sel.value = sorted[0]; // auto-select if only one
+
+  checkReady();
+}
+
+// ── drag/drop ─────────────────────────────────────────────────────────────────
+function dragOver(e, id){ e.preventDefault(); document.getElementById('zone-'+id).classList.add('drag-over'); }
+function dragLeave(id)  { document.getElementById('zone-'+id).classList.remove('drag-over'); }
+function drop(e, id)    { e.preventDefault(); dragLeave(id); loadFile(e.dataTransfer.files[0], id); }
+function fileSelect(e, id){ loadFile(e.target.files[0], id); }
+
+function loadFile(file, id) {
+  if (!file) return;
+  clearAlerts();
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type:'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      if (!rows.length) { alert2('err', `Planilha ${id.toUpperCase()} está vazia.`); return; }
+
+      const cols = Object.keys(rows[0]);
+      const required = [COL_ID, COL_ENVIO, COL_PRODUTO, COL_VARIACAO, COL_QTY, COL_PGTO];
+      const missing = required.filter(c => !cols.includes(c));
+      if (missing.length) {
+        alert2('err', `Planilha ${id.toUpperCase()}: colunas não encontradas → ${missing.join(' | ')}`);
+        return;
+      }
+
+      FILES[id] = rows;
+      const fullCount = rows.filter(r => String(r[COL_ENVIO]).toLowerCase().includes('full')).length;
+      markLoaded(id, file.name, rows.length, fullCount);
+      rebuildMonthPicker();
+    } catch(err) { alert2('err', `Erro ao ler planilha ${id.toUpperCase()}: ${err.message}`); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function markLoaded(id, name, total, fullRows) {
+  document.getElementById('zone-'+id).classList.add('loaded');
+  document.getElementById('lbl-'+id).textContent = `✓ carregada`;
+  document.getElementById('fname-'+id).textContent = name;
+  document.getElementById('frows-'+id).textContent =
+    `${total.toLocaleString('pt-BR')} linhas · ${fullRows.toLocaleString('pt-BR')} com Full`;
+}
+
+function checkReady() {
+  const monthOk = document.getElementById('month-picker').value !== '';
+  document.getElementById('btn-run').disabled = !(FILES.a && FILES.b && monthOk);
+}
+
+document.getElementById('month-picker').addEventListener('change', checkReady);
+
+function alert2(type, msg) {
+  const icons={err:'⚠',warn:'⚡',ok:'✓'};
+  const cls={err:'alert-err',warn:'alert-warn',ok:'alert-ok'};
+  document.getElementById('alerts').innerHTML =
+    `<div class="alert ${cls[type]}"><span>${icons[type]}</span><span>${msg}</span></div>`;
+}
+function clearAlerts(){ document.getElementById('alerts').innerHTML=''; }
+
+// ── CORE ──────────────────────────────────────────────────────────────────────
+function run() {
+  clearAlerts();
+  document.getElementById('loading').classList.add('on');
+  setTimeout(() => { try { process(); } catch(e) { alert2('err','Erro: '+e.message); } document.getElementById('loading').classList.remove('on'); }, 80);
+}
+
+function isInMonth(raw, ym) {
+  // raw: "2026-05-29 13:01" or Date serial or empty
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  // Try string match first (most common from Shopee export)
+  if (s.startsWith(ym)) return true;
+  // Fallback: parse as date
+  const d = new Date(s);
+  if (!isNaN(d)) {
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    return `${y}-${mo}` === ym;
+  }
+  return false;
+}
+
+function process() {
+  const rowsA = FILES.a;
+  const rowsB = FILES.b;
+  const ym    = document.getElementById('month-picker').value; // "2026-05"
+
+  // Friendly month label for display
+  const [y, mo] = ym.split('-');
+  const monthLabel = new Date(+y, +mo-1, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+
+  // 1. Dedup: IDs de todos os pedidos da planilha A (sem filtro)
+  const idsA = new Set(rowsA.map(r => String(r[COL_ID]).trim()));
+
+  // 2. Filtrar: Full + mês correto em cada planilha
+  //    Planilha B: excluir IDs que já existem na A
+  const fullA = rowsA.filter(r =>
+    String(r[COL_ENVIO]).toLowerCase().includes('full') &&
+    isInMonth(r[COL_PGTO], ym)
+  );
+  const fullB = rowsB.filter(r =>
+    String(r[COL_ENVIO]).toLowerCase().includes('full') &&
+    isInMonth(r[COL_PGTO], ym) &&
+    !idsA.has(String(r[COL_ID]).trim())
+  );
+
+  // IDs duplicados entre planilhas (só Full + mês, para info)
+  const idsAFull = new Set(fullA.map(r => String(r[COL_ID]).trim()));
+  const overlapCount = rowsB.filter(r =>
+    String(r[COL_ENVIO]).toLowerCase().includes('full') &&
+    isInMonth(r[COL_PGTO], ym) &&
+    idsA.has(String(r[COL_ID]).trim())
+  ).length;
+
+  if (fullA.length === 0 && fullB.length === 0) {
+    alert2('warn', `Nenhum pedido Full encontrado com pagamento em ${monthLabel}. Verifique o mês selecionado.`);
+    document.getElementById('results').innerHTML = '';
+    return;
+  }
+
+  // 3. Agregar por Produto → Variação
+  const aggMap = new Map();
+  function agg(rows, src) {
+    rows.forEach(r => {
+      const produto  = String(r[COL_PRODUTO]  || '').trim();
+      const variacao = String(r[COL_VARIACAO] || '').trim();
+      const sku      = String(r[COL_SKU]      || '').trim();
+      const qty      = parseFloat(r[COL_QTY]) || 0;
+      if (!produto) return;
+      if (!aggMap.has(produto)) aggMap.set(produto, new Map());
+      const vmap = aggMap.get(produto);
+      if (!vmap.has(variacao)) vmap.set(variacao, { qtyA:0, qtyB:0, sku });
+      vmap.get(variacao)['qty'+src.toUpperCase()] += qty;
+    });
+  }
+  agg(fullA, 'a');
+  agg(fullB, 'b');
+
+  // 4. Build structure
+  const products = [];
+  aggMap.forEach((vmap, produto) => {
+    const vars = [];
+    vmap.forEach((d, variacao) => {
+      vars.push({ variacao, sku:d.sku, qtyA:d.qtyA, qtyB:d.qtyB, total:d.qtyA+d.qtyB });
+    });
+    vars.sort((a,b) => b.total - a.total);
+    const totalProd = vars.reduce((s,v) => s+v.total, 0);
+    products.push({ produto, vars, totalProd });
+  });
+  products.sort((a,b) => b.totalProd - a.totalProd);
+
+  const totalGeral = products.reduce((s,p) => s+p.totalProd, 0);
+  const totalVars  = products.reduce((s,p) => s+p.vars.length, 0);
+
+  render(products, {
+    totalGeral, totalVars, monthLabel, ym,
+    fullA: fullA.length, fullB: fullB.length,
+    overlapCount
+  });
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+let _products=[], _search='';
+
+function render(products, meta) {
+  _products = products;
+  _search   = '';
+  window._maxTotal = Math.max(...products.flatMap(p => p.vars.map(v => v.total)), 1);
+
+  const dedupHtml = meta.overlapCount > 0
+    ? `<div class="dedup-pill pill-warn">⚡ ${meta.overlapCount} linha(s) da Planilha B ignoradas (ID duplicado)</div>`
+    : `<div class="dedup-pill pill-ok">✓ Sem IDs duplicados entre as planilhas</div>`;
+
+  document.getElementById('results').innerHTML = `
+    <div class="dedup-row fade">
+      ${dedupHtml}
+      <div class="dedup-pill pill-info">📅 ${meta.monthLabel}</div>
+    </div>
+
+    <div class="stats-bar fade">
+      <div class="stat" id="st0">
+        <div class="stat-lbl">Qtd Total (Full)</div>
+        <div class="stat-val c-orange" id="sv0">0</div>
+        <div class="stat-sub">unidades no mês</div>
+      </div>
+      <div class="stat" id="st1">
+        <div class="stat-lbl">Produtos</div>
+        <div class="stat-val c-green" id="sv1">0</div>
+        <div class="stat-sub">distintos</div>
+      </div>
+      <div class="stat" id="st2">
+        <div class="stat-lbl">Variações</div>
+        <div class="stat-val c-blue" id="sv2">0</div>
+        <div class="stat-sub">combinações únicas</div>
+      </div>
+
+    </div>
+
+    <div class="sec-hd fade">
+      <div class="sec-title">Vendas por Produto & Variação</div>
+      <input class="s-input" id="srch" placeholder="🔍  Buscar produto ou variação..." oninput="onSearch(this.value)">
+    </div>
+
+    <div class="products-grid" id="pg"></div>
+    <div id="pg-empty" class="empty" style="display:none">
+      <span class="icon">🔍</span>Nenhum resultado encontrado
+    </div>
+    <div style="height:48px"></div>
+  `;
+
+  animCount('sv0', meta.totalGeral);
+  animCount('sv1', _products.length);
+  animCount('sv2', meta.totalVars);
+  setTimeout(() => [0,1,2].forEach((i,di) =>
+    setTimeout(() => document.getElementById('st'+i).classList.add('bar'), di*90)
+  ), 150);
+
+  renderProducts();
+}
+
+function renderProducts() {
+  const term = _search.toLowerCase();
+  const pg = document.getElementById('pg');
+  const empty = document.getElementById('pg-empty');
+  if (!pg) return;
+
+  const filtered = _products.map(p => {
+    if (!term) return p;
+    const matchProd = p.produto.toLowerCase().includes(term);
+    const vars = matchProd ? p.vars : p.vars.filter(v =>
+      v.variacao.toLowerCase().includes(term) || v.sku.toLowerCase().includes(term)
+    );
+    return vars.length ? { ...p, vars } : null;
+  }).filter(Boolean);
+
+  if (!filtered.length) { pg.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  const maxTotal = window._maxTotal || 1;
+
+  pg.innerHTML = filtered.map((p, pi) => {
+    const varRows = p.vars.map(v => {
+      const barW = Math.max(Math.round((v.total/maxTotal)*120), 3);
+      return `
+        <tr>
+          <td class="td-var">${escH(v.variacao)||'<span style="color:var(--border)">—</span>'}</td>
+          <td class="td-num" style="color:var(--muted);font-size:11px">${escH(v.sku)||'—'}</td>
+          <td class="td-num a">${v.qtyA>0?v.qtyA.toLocaleString('pt-BR'):'<span class="dash">—</span>'}</td>
+          <td class="td-num b">${v.qtyB>0?v.qtyB.toLocaleString('pt-BR'):'<span class="dash">—</span>'}</td>
+          <td class="bar-cell">
+            <div class="qty-bar-wrap">
+              <div class="qty-bar" style="width:${barW}px"></div>
+              <span class="td-num total">${v.total.toLocaleString('pt-BR')}</span>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const tA = p.vars.reduce((s,v)=>s+v.qtyA,0);
+    const tB = p.vars.reduce((s,v)=>s+v.qtyB,0);
+
+    return `
+      <div class="product-card" style="animation-delay:${pi*60}ms">
+        <div class="product-header">
+          <div class="product-name">${escH(p.produto)}</div>
+          <div class="product-total">${p.totalProd.toLocaleString('pt-BR')}<span>unidades</span></div>
+        </div>
+        <table class="var-table">
+          <thead><tr>
+            <th>Variação</th><th>SKU</th>
+            <th class="right" style="color:var(--blue)">Planilha A</th>
+            <th class="right" style="color:var(--purple)">Planilha B</th>
+            <th class="right">Total</th>
+          </tr></thead>
+          <tbody>
+            ${varRows}
+            <tr class="total-row">
+              <td>TOTAL</td><td></td>
+              <td class="td-num a">${tA.toLocaleString('pt-BR')}</td>
+              <td class="td-num b">${tB.toLocaleString('pt-BR')}</td>
+              <td class="bar-cell"><div class="qty-bar-wrap">
+                <span class="td-num total">${p.totalProd.toLocaleString('pt-BR')}</span>
+              </div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+  }).join('');
+}
+
+function onSearch(val){ _search=val; renderProducts(); }
+
+function animCount(id, target) {
+  const el=document.getElementById(id); if(!el)return;
+  let cur=0; const step=Math.max(1,Math.ceil(target/28));
+  const t=setInterval(()=>{ cur=Math.min(cur+step,target); el.textContent=cur.toLocaleString('pt-BR');
+    if(cur>=target)clearInterval(t); },28);
+}
+function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopee Full · Resumo de Receita</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f5f7;--surface:#ffffff;--surface2:#f0f1f4;
+  --border:#dde0e8;--border2:#c8cdd8;
+  --text:#1a1d27;--muted:#7a8099;--hint:#a0a8bb;
+  --orange:#ee4d2d;--orange-dim:#ee4d2d12;--orange-border:#ee4d2d33;
+  --green:#16a34a;--green-dim:#16a34a10;
+  --red:#dc2626;--purple:#7c3aed;--blue:#2563eb;
+  --r:10px;--r-sm:6px;
+}
+html{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:22px 40px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{display:block}
+.header-text h1{font-size:15px;font-weight:600;letter-spacing:-0.2px}
+.header-text p{font-size:12px;color:var(--muted);margin-top:2px}
+main{flex:1;max-width:860px;width:100%;margin:0 auto;padding:40px 24px}
+.upload-area{border:1.5px dashed var(--border2);border-radius:var(--r);background:var(--surface);padding:56px 32px;text-align:center;cursor:pointer;position:relative;transition:border-color .2s,background .2s}
+.upload-area:hover,.upload-area.dragging{border-color:var(--orange);background:#fff8f6}
+.upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{width:56px;height:56px;border-radius:50%;background:var(--orange-dim);border:1px solid var(--orange-border);display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
+.upload-area h2{font-size:16px;font-weight:500;margin-bottom:8px}
+.upload-area p{font-size:13px;color:var(--muted)}
+.upload-chips{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.chip{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;background:var(--surface2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;padding:3px 9px;letter-spacing:.3px}
+.error{display:none;margin-top:20px;background:#fff0f0;border:1px solid #fca5a5;border-radius:var(--r);padding:16px 20px;font-size:13px;color:#b91c1c;line-height:1.7}
+.error.show{display:block}
+.results{display:none}
+.results.show{display:block}
+.file-bar{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;margin-bottom:28px}
+.file-bar-icon{width:34px;height:34px;border-radius:8px;background:var(--green-dim);border:1px solid #2ecc7130;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.file-bar-name{font-size:14px;font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-bar-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.btn-reset{background:none;border:1px solid var(--border2);border-radius:var(--r-sm);padding:7px 14px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);cursor:pointer;transition:border-color .15s,color .15s;flex-shrink:0}
+.btn-reset:hover{border-color:var(--orange);color:var(--orange)}
+.period-row{display:flex;align-items:center;gap:10px;margin-bottom:24px;flex-wrap:wrap}
+.period-pill{display:inline-flex;align-items:center;gap:6px;background:var(--orange-dim);border:1px solid var(--orange-border);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:500;color:var(--orange)}
+.pedidos-pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--muted)}
+.section-label{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--hint);margin:0 0 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:28px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 18px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.card.c-orange::before{background:var(--orange)}
+.card.c-green::before{background:var(--green)}
+.card.c-red::before{background:var(--red)}
+.card.c-purple::before{background:var(--purple)}
+.card-label{font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px;line-height:1.4}
+.card-val{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;letter-spacing:-0.5px;line-height:1}
+.card.c-orange .card-val{color:var(--orange)}
+.card.c-green .card-val{color:var(--green)}
+.card.c-red .card-val{color:var(--red)}
+.card.c-purple .card-val{color:var(--purple)}
+.card-sub{font-size:11px;color:var(--hint);margin-top:8px}
+.warn{display:none;background:#fffbeb;border:1px solid #fcd34d;border-radius:var(--r-sm);padding:12px 16px;font-size:12px;color:#92400e;line-height:1.6;margin-bottom:20px}
+.warn.show{display:block}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:0;margin-bottom:14px;overflow:hidden}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.panel-head h3{font-size:13px;font-weight:500}
+.panel-head svg{flex-shrink:0;color:var(--hint);transition:transform .2s}
+.panel.open .panel-head svg{transform:rotate(180deg)}
+.panel-body{display:none;padding:6px 0}
+.panel.open .panel-body{display:block}
+.drow{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;font-size:13px;border-bottom:1px solid var(--surface2)}
+.drow:last-child{border-bottom:none}
+.drow .dl{color:var(--muted)}
+.drow .dv{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:var(--text)}
+.drow .dv.pos{color:var(--green)}
+.drow .dv.neg{color:var(--red)}
+.drow .dv.acc{color:var(--orange)}
+.drow .dv.dim{color:var(--hint)}
+.drow.sep{border-top:1px solid var(--border2);margin-top:4px;padding-top:14px;border-bottom:none}
+.drow.sep .dl{font-weight:600;color:var(--text)}
+.drow.sep .dv{font-size:14px}
+.config{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;margin-bottom:28px}
+.config h3{font-size:13px;font-weight:500;margin-bottom:4px}
+.config p{font-size:12px;color:var(--muted);margin-bottom:16px}
+.config-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ig label{font-size:11px;color:var(--muted);display:block;margin-bottom:5px}
+.ig input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-sm);padding:9px 12px;font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:var(--text);outline:none;transition:border-color .15s}
+.ig input:focus{border-color:var(--orange)}
+.btn-calc{margin-top:14px;background:var(--orange);color:#fff;border:none;border-radius:var(--r-sm);padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s}
+.btn-calc:hover{opacity:.85}
+.col-map{display:flex;flex-wrap:wrap;gap:6px;padding:14px 20px 16px}
+.col-tag{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-sm);padding:4px 10px;font-size:11px;color:var(--muted)}
+.col-tag span{color:var(--blue);font-family:'DM Mono',monospace;font-size:10px}
+@media(max-width:600px){header{padding:16px 20px}main{padding:24px 16px}.config-row{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}}
+@media(max-width:400px){.cards{grid-template-columns:1fr}}
+.month-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;margin-bottom:16px;flex-wrap:wrap}
+.month-bar label{font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.month-select{background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:7px 12px;border-radius:var(--r-sm);outline:none;cursor:pointer;transition:border-color .15s;min-width:180px}
+.month-select:focus{border-color:var(--orange)}
+.month-select option{background:var(--surface)}
+.month-chip{display:inline-flex;align-items:center;gap:5px;background:var(--orange-dim);border:1px solid var(--orange-border);color:var(--orange);font-size:11px;font-weight:500;padding:4px 11px;border-radius:20px;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+  </div>
+  <div class="header-text">
+    <h1>Shopee Full · Resumo de Receita</h1>
+    <p>Localiza colunas pelo nome — funciona mesmo quando a Shopee muda a ordem</p>
+  </div>
+</header>
+<main>
+  <div class="upload-area" id="uploadArea">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.xlsm">
+    <div class="upload-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <h2>Arraste o arquivo ou clique para selecionar</h2>
+    <p>Arquivo exportado da Shopee — precisa conter a aba "Renda"</p>
+    <div class="upload-chips">
+      <span class="chip">.xlsx</span><span class="chip">.xls</span><span class="chip">.xlsm</span>
+    </div>
+  </div>
+  <div class="error" id="errorBox"></div>
+  <div class="results" id="results">
+    <div class="file-bar">
+      <div class="file-bar-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="file-bar-name" id="fName">—</div>
+        <div class="file-bar-meta" id="fMeta">—</div>
+      </div>
+      <button class="btn-reset" id="resetBtn">Trocar arquivo</button>
+    </div>
+    <div class="month-bar">
+      <label>📅 Filtrar mês</label>
+      <select class="month-select" id="monthSelect">
+        <option value="">Todos os meses</option>
+      </select>
+      <span class="month-chip" id="monthChip" style="display:none"></span>
+    </div>
+    <div class="period-row">
+      <div class="period-pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="periodTxt">—</span>
+      </div>
+      <div class="pedidos-pill" id="pedidosPill">— pedidos Full</div>
+    </div>
+    <div class="warn" id="warnBox"></div>
+    <p class="section-label">Totais calculados</p>
+    <div class="cards">
+      <div class="card c-orange">
+        <div class="card-label">Total Vendas Full<br>Preço + Frete − PIX</div>
+        <div class="card-val" id="cVendas">—</div>
+        <div class="card-sub" id="cVendasSub">—</div>
+      </div>
+      <div class="card c-green">
+        <div class="card-label">Total Recebido<br>Valor liberado na carteira</div>
+        <div class="card-val" id="cRecebido">—</div>
+        <div class="card-sub" id="cRecebidoSub">—</div>
+      </div>
+      <div class="card c-red">
+        <div class="card-label">Total Devoluções<br>Reembolsos ÷ 2</div>
+        <div class="card-val" id="cDevolucoes">—</div>
+        <div class="card-sub">—</div>
+      </div>
+      <div class="card c-purple">
+        <div class="card-label">Saída de Estoque Full<br>Shopee</div>
+        <div class="card-val" id="cEstoque">—</div>
+        <div class="card-sub" id="cEstoqueSub">—</div>
+      </div>
+    </div>
+    <div class="config">
+      <h3>Parâmetros de cálculo</h3>
+      <p>O preço unitário é usado para calcular quantas unidades foram vendidas (Σ preços ÷ preço unitário). Ajuste se mudar.</p>
+      <div class="config-row">
+        <div class="ig"><label>Preço unitário do produto (R$)</label><input type="number" id="iPreco" value="75" min="0.01" step="0.01"></div>
+        <div class="ig"><label>Custo unitário estoque Full (R$)</label><input type="number" id="iCusto" value="13.02" min="0" step="0.01"></div>
+      </div>
+      <button class="btn-calc" id="recalcBtn">Recalcular</button>
+    </div>
+    <div class="panel open" id="p1">
+      <div class="panel-head" onclick="togglePanel('p1')">
+        <h3>Composição das vendas Full</h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="panel-body">
+        <div class="drow"><span class="dl">Σ Preço do produto</span><span class="dv" id="dPreco">—</span></div>
+        <div class="drow"><span class="dl">+ Taxa de frete paga pelo comprador</span><span class="dv pos" id="dFrete">—</span></div>
+        <div class="drow"><span class="dl">− Ajuste por pagamento via PIX</span><span class="dv neg" id="dPix">—</span></div>
+        <div class="drow sep"><span class="dl">= Total Vendas Full</span><span class="dv acc" id="dTotal">—</span></div>
+      </div>
+    </div>
+    <div class="panel open" id="p2">
+      <div class="panel-head" onclick="togglePanel('p2')">
+        <h3>Informações do lote</h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="panel-body">
+        <div class="drow"><span class="dl">Total de linhas na aba Renda</span><span class="dv dim" id="dLinhas">—</span></div>
+        <div class="drow"><span class="dl">Linhas filtradas (Transportadora = Full)</span><span class="dv" id="dFull">—</span></div>
+        <div class="drow"><span class="dl">Unidades calculadas (Σ preço ÷ preço unit.)</span><span class="dv" id="dUnid">—</span></div>
+        <div class="drow"><span class="dl">Preços únicos encontrados</span><span class="dv dim" id="dPrecos">—</span></div>
+      </div>
+    </div>
+    <div class="panel" id="p3">
+      <div class="panel-head" onclick="togglePanel('p3')">
+        <h3>Colunas mapeadas no arquivo</h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="panel-body">
+        <div class="col-map" id="colMap"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+(function(){
+var state=null;
+var ua=document.getElementById('uploadArea');
+var fi=document.getElementById('fileInput');
+
+ua.addEventListener('dragover',function(e){e.preventDefault();ua.classList.add('dragging')});
+ua.addEventListener('dragleave',function(){ua.classList.remove('dragging')});
+ua.addEventListener('drop',function(e){e.preventDefault();ua.classList.remove('dragging');if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0])});
+fi.addEventListener('change',function(e){if(e.target.files[0])processFile(e.target.files[0])});
+document.getElementById('resetBtn').addEventListener('click',function(){
+  document.getElementById('results').classList.remove('show');
+  ua.style.display='';document.getElementById('errorBox').classList.remove('show');fi.value='';state=null;
+  var sel=document.getElementById('monthSelect');sel.innerHTML='<option value="">Todos os meses</option>';
+  document.getElementById('monthChip').style.display='none';
+});
+document.getElementById('recalcBtn').addEventListener('click',function(){if(state)render(state)});
+document.getElementById('monthSelect').addEventListener('change',function(){if(state)render(state)});
+
+// ── KEY FIX: rebuild the worksheet range from actual cell keys ──
+// Shopee exports xlsx with <dimension ref="A1"> which is wrong (Go XLSX bug).
+// XLSX.js uses ws['!ref'] = 'A1' and then sheet_to_json thinks there's 1 column.
+// Fix: scan all cell address keys and derive real dimensions.
+function fixSheetRange(ws){
+  var maxR=0,maxC=0;
+  var re=/^([A-Z]+)(\d+)$/;
+  Object.keys(ws).forEach(function(k){
+    if(k[0]==='!') return;
+    var m=k.match(re);
+    if(!m) return;
+    var col=XLSX.utils.decode_col(m[1]);
+    var row=parseInt(m[2],10)-1;
+    if(col>maxC) maxC=col;
+    if(row>maxR) maxR=row;
+  });
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:maxR,c:maxC}});
+}
+
+function findCol(headers,candidates){
+  for(var i=0;i<candidates.length;i++){
+    var c=candidates[i].toLowerCase();
+    for(var j=0;j<headers.length;j++){
+      if(headers[j]&&headers[j].toLowerCase().indexOf(c)!==-1)return j;
+    }
+  }
+  return -1;
+}
+
+function toNum(v){
+  if(v===null||v===undefined||v===''||v==='-')return 0;
+  var s=String(v).replace(/\s/g,'').replace(',','.');
+  s=s.replace(/[^\d.\-]/g,'');
+  var n=parseFloat(s);
+  return isNaN(n)?0:n;
+}
+
+function processFile(file){
+  var err=document.getElementById('errorBox');
+  err.classList.remove('show');
+  var reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true,raw:false});
+
+      // find Renda sheet
+      var sheetName=null;
+      for(var i=0;i<wb.SheetNames.length;i++){
+        if(wb.SheetNames[i].trim().toLowerCase()==='renda'){sheetName=wb.SheetNames[i];break;}
+      }
+      if(!sheetName){
+        showErr('Aba "Renda" não encontrada.<br>Abas disponíveis: <b>'+wb.SheetNames.join(', ')+'</b>');return;
+      }
+
+      var ws=wb.Sheets[sheetName];
+
+      // ── CRITICAL FIX: repair bad !ref before calling sheet_to_json ──
+      var origRef=ws['!ref']||'';
+      // detect if range looks wrong (e.g. "A1" meaning only 1 cell, but file has data)
+      var decoded=origRef?XLSX.utils.decode_range(origRef):null;
+      var looksWrong=!decoded||(decoded.e.c===0&&decoded.e.r===0)||(decoded.e.c<3);
+      if(looksWrong){
+        fixSheetRange(ws);
+      }
+
+      var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:false,blankrows:false});
+
+      // detect header row: row with the MOST filled cells among the first 8 rows
+      // (avoids picking group-header rows that have fewer columns than the real header)
+      var headerRowIdx=-1, bestCount=0;
+      for(var i=0;i<Math.min(rows.length,8);i++){
+        var count=rows[i].filter(function(c){return c!==null&&c!==''}).length;
+        if(count>bestCount){bestCount=count;headerRowIdx=i;}
+      }
+      if(headerRowIdx<0||bestCount<3){showErr('Não foi possível identificar a linha de cabeçalho na aba Renda.');return;}
+
+      var headers=rows[headerRowIdx].map(function(h){return h?String(h).trim():''});
+      var dataRows=rows.slice(headerRowIdx+1);
+
+      // map columns by name
+      var cols={
+        ver:      findCol(headers,['Ver','Type']),
+        preco:    findCol(headers,['Preço do produto','Price of item','Product Price']),
+        frete:    findCol(headers,['Taxa de frete paga pelo comprador','Buyer paid shipping','Buyer Shipping Fee']),
+        pix:      findCol(headers,['Ajuste por pagamento via PIX','PIX adjustment','PIX']),
+        recebido: findCol(headers,['Quantia total lançada','Total released amount','Escrow Amount']),
+        reembolso:findCol(headers,['Valor do Reembolso','Refund amount','Return amount']),
+        transp:   findCol(headers,['Transportadora','Shipping carrier','Carrier']),
+        data:     findCol(headers,['Data de conclusão do pagamento','Date of payment','Payment date']),
+        sku:      findCol(headers,['SKU']),
+        nome:     findCol(headers,['Nome do produto','Product name']),
+      };
+
+      var miss=[];
+      if(cols.preco<0)    miss.push('"Preço do produto"');
+      if(cols.frete<0)    miss.push('"Taxa de frete paga pelo comprador"');
+      if(cols.pix<0)      miss.push('"Ajuste por pagamento via PIX"');
+      if(cols.recebido<0) miss.push('"Quantia total lançada"');
+      if(cols.reembolso<0)miss.push('"Valor do Reembolso"');
+      if(cols.transp<0)   miss.push('"Transportadora"');
+      if(miss.length){
+        showErr('Colunas não encontradas: '+miss.join(', ')+'.<br><br>'
+          +'Colunas lidas no arquivo ('+headers.filter(Boolean).length+' colunas): <b>'
+          +headers.filter(Boolean).slice(0,10).join(', ')+(headers.filter(Boolean).length>10?'…':'')+'</b>.<br><br>'
+          +'Verifique se o arquivo é o relatório de Renda exportado da Shopee.');
+        return;
+      }
+
+      var totalVendas=0,totalRecebido=0,totalReembolso=0;
+      var somaPreco=0,somaFrete=0,somaPix=0;
+      var pedidosFull=0,linhasFull=0;
+      var precosUnicos={};
+      var datas=[];
+
+      // Collect all available months from "Data de conclusão do pagamento"
+      var monthsSet={};
+      for(var i=0;i<dataRows.length;i++){
+        var row=dataRows[i];
+        var transp=cols.transp>=0&&row[cols.transp]?String(row[cols.transp]).trim():'';
+        if(transp!=='Full')continue;
+        if(cols.data>=0&&row[cols.data]){
+          var ds=String(row[cols.data]).trim();
+          var mm=ds.match(/^(\d{4}-\d{2})|^(\d{2})\/(\d{2})\/(\d{4})/);
+          var ym='';
+          if(mm&&mm[1])ym=mm[1];
+          else if(mm&&mm[3])ym=mm[4]+'-'+mm[3];
+          if(ym)monthsSet[ym]=true;
+        }
+      }
+      var months=Object.keys(monthsSet).sort();
+      var sel=document.getElementById('monthSelect');
+      sel.innerHTML='<option value="">Todos os meses</option>';
+      months.forEach(function(ym){
+        var parts=ym.split('-');
+        var label=new Date(+parts[0],+parts[1]-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+        label=label.charAt(0).toUpperCase()+label.slice(1);
+        var opt=document.createElement('option');opt.value=ym;opt.textContent=label;
+        sel.appendChild(opt);
+      });
+      // auto-select if only one month
+      if(months.length===1)sel.value=months[0];
+
+      state={
+        file:file,
+        dataRows:dataRows,cols:cols,
+        totalLinhas:dataRows.length,
+        headers:headers
+      };
+      render(state);
+    }catch(ex){
+      showErr('Erro ao processar o arquivo: '+ex.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function render(s){
+  var preco=parseFloat(document.getElementById('iPreco').value)||75;
+  var custo=parseFloat(document.getElementById('iCusto').value)||13.02;
+  var ymFilter=document.getElementById('monthSelect').value; // e.g. "2026-05" or ""
+
+  // Update month chip
+  var chip=document.getElementById('monthChip');
+  if(ymFilter){
+    var parts=ymFilter.split('-');
+    var lbl=new Date(+parts[0],+parts[1]-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+    lbl=lbl.charAt(0).toUpperCase()+lbl.slice(1);
+    chip.textContent='📅 '+lbl;chip.style.display='inline-flex';
+  }else{chip.style.display='none';}
+
+  // Aggregate with filter
+  var totalVendas=0,totalRecebido=0,totalReembolso=0;
+  var somaPreco=0,somaFrete=0,somaPix=0;
+  var pedidosFull=0,linhasFull=0;
+  var precosUnicos={};
+  var datas=[];
+  var cols=s.cols;
+
+  for(var i=0;i<s.dataRows.length;i++){
+    var row=s.dataRows[i];
+    var transp=cols.transp>=0&&row[cols.transp]?String(row[cols.transp]).trim():'';
+    if(transp!=='Full')continue;
+    var nome=cols.nome>=0&&row[cols.nome]!=null?String(row[cols.nome]).trim():'';
+    if(nome==='-')continue;
+
+    // Month filter on "Data de conclusão do pagamento"
+    if(ymFilter&&cols.data>=0&&row[cols.data]){
+      var ds=String(row[cols.data]).trim();
+      var inMonth=false;
+      if(ds.startsWith(ymFilter))inMonth=true;
+      else{var m2=ds.match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m2&&m2[3]+'-'+m2[2]===ymFilter)inMonth=true;}
+      if(!inMonth)continue;
+    } else if(ymFilter&&(cols.data<0||!row[cols.data])){
+      continue; // no date column — exclude when filter active
+    }
+
+    linhasFull++;
+    var ver=cols.ver>=0&&row[cols.ver]?String(row[cols.ver]).trim():'';
+    if(ver==='Order'||ver==='')pedidosFull++;
+    var M=toNum(row[cols.preco]);
+    var P=toNum(row[cols.frete]);
+    var O=toNum(row[cols.pix]);
+    var L=toNum(row[cols.recebido]);
+    var N=toNum(row[cols.reembolso]);
+    somaPreco+=M;somaFrete+=P;somaPix+=O;
+    totalVendas+=M+P-O;
+    totalRecebido+=L;
+    totalReembolso+=N;
+    if(M>0)precosUnicos[M.toFixed(2)]=true;
+    if(cols.data>=0&&row[cols.data])datas.push(String(row[cols.data]));
+  }
+
+  var totalDevolucoes=totalReembolso/2;
+  var unidades=preco>0?somaPreco/preco:0;
+  var saida=unidades*custo;
+
+  document.getElementById('fName').textContent=s.file.name;
+  document.getElementById('fMeta').textContent=s.totalLinhas+' linhas na aba Renda · '+linhasFull+' linhas Full'+(ymFilter?' (mês filtrado)':'');
+  document.getElementById('periodTxt').textContent=inferPeriod(datas);
+  document.getElementById('pedidosPill').textContent=pedidosFull+' pedidos Full';
+
+  var w=document.getElementById('warnBox');
+  var rem=somaPreco-Math.round(unidades)*preco;
+  if(Math.abs(rem)>0.01){
+    w.innerHTML='⚠ A soma dos preços ('+brl(somaPreco)+') não é divisível exatamente por R$ '+preco.toFixed(2)+'. O preço unitário pode ter mudado — verifique "Preços únicos" abaixo.';
+    w.classList.add('show');
+  }else{w.classList.remove('show');}
+
+  set('cVendas',brl(totalVendas));
+  set('cVendasSub',brl(somaPreco)+' + '+brl(somaFrete)+' − '+brl(somaPix));
+  set('cRecebido',brl(totalRecebido));
+  var margem=totalVendas>0?((totalRecebido/totalVendas)*100).toFixed(1)+'% das vendas':'—';
+  set('cRecebidoSub',margem);
+  set('cDevolucoes',brl(totalDevolucoes));
+  set('cEstoque',brl(saida));
+  set('cEstoqueSub',Math.round(unidades)+' un × R$ '+custo.toFixed(2));
+
+  set('dPreco',brl(somaPreco));
+  set('dFrete','+ '+brl(somaFrete));
+  set('dPix','− '+brl(somaPix));
+  set('dTotal',brl(totalVendas));
+  set('dLinhas',s.totalLinhas);
+  set('dFull',linhasFull+' ('+pedidosFull+' Order)');
+  set('dUnid',Math.round(unidades)+' unidades');
+  set('dPrecos',Object.keys(precosUnicos).map(function(p){return 'R$ '+p}).join(', ')||'—');
+
+  var colMap=document.getElementById('colMap');
+  colMap.innerHTML='';
+  var labels={ver:'Ver',preco:'Preço do produto',frete:'Taxa de frete',pix:'Ajuste PIX',
+    recebido:'Qtia. lançada',reembolso:'Valor Reembolso',transp:'Transportadora',
+    data:'Data pagamento',sku:'SKU',nome:'Nome produto'};
+  for(var k in cols){
+    var idx=cols[k];if(idx<0)continue;
+    var colName=s.headers[idx]||('col '+idx);
+    var tag=document.createElement('div');tag.className='col-tag';
+    tag.innerHTML=(labels[k]||k)+' <span>'+colName.substring(0,30)+(colName.length>30?'…':'')+'</span>';
+    colMap.appendChild(tag);
+  }
+
+  ua.style.display='none';
+  document.getElementById('results').classList.add('show');
+}
+
+function brl(n){return 'R$ '+Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function set(id,v){var el=document.getElementById(id);if(el)el.textContent=v}
+function showErr(msg){var b=document.getElementById('errorBox');b.innerHTML=msg;b.classList.add('show')}
+function inferPeriod(datas){
+  if(!datas.length)return 'Período não identificado';
+  var clean=datas.filter(function(d){return d&&d.length>=8}).sort();
+  if(!clean.length)return 'Período não identificado';
+  var f=clean[0].substring(0,10),l=clean[clean.length-1].substring(0,10);
+  return f===l?f:f+' → '+l;
+}
+window.togglePanel=function(id){document.getElementById(id).classList.toggle('open')};
+})();
+</script>
+</body>
+</html>
