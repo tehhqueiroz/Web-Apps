@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conferência de Entrega — Amorellie</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1d2025; --paper:#f7f6f3; --card:#ffffff; --line:#e3e1db;
+    --accent:#0e6b63; --accent-soft:#e2efed;
+    --danger:#b3261e; --danger-soft:#fbe9e7;
+    --warn:#9a6b00; --warn-soft:#fdf3dc;
+    --extra:#5e35b1; --extra-soft:#ede7f6;
+    --muted:#6e7178;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+  header{background:var(--ink);color:#f4f3ef;padding:26px 28px 22px}
+  header h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.4px}
+  header h1 span{color:#8fd4cc}
+  header p{margin:6px 0 0;color:#b9bcc2;font-size:13.5px;max-width:760px}
+  main{max-width:1180px;margin:0 auto;padding:24px 20px 80px}
+
+  /* importação: dois slots */
+  .slots{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.slots{grid-template-columns:1fr}}
+  .drop-zone{
+    display:block;width:100%;
+    border:2px dashed var(--line);background:var(--card);border-radius:14px;
+    padding:36px 22px 30px;text-align:center;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:var(--accent-soft)}
+  .drop-zone.loaded{border-style:solid;border-color:var(--accent);background:var(--accent-soft)}
+  .drop-zone input{display:none}
+  .drop-icon{width:46px;height:46px;margin:0 auto 12px;background:var(--accent-soft);border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .drop-zone.loaded .drop-icon{background:#fff}
+  .drop-zone strong{font-size:15.5px;display:block;margin-bottom:5px}
+  .drop-zone .sub{color:var(--muted);font-size:12.5px}
+  .drop-zone .ok{margin-top:10px;font:600 13px/1.3 inherit;color:var(--accent);word-break:break-all}
+  .start-row{margin-top:18px;text-align:center}
+  .btn{appearance:none;border:none;border-radius:8px;padding:12px 24px;font:600 14.5px/1 inherit;cursor:pointer;background:var(--accent);color:#fff;letter-spacing:.2px}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{background:#c9cdcb;cursor:not-allowed}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);}
+  .btn.ghost:hover{filter:none;border-color:var(--accent);color:var(--accent)}
+  .hint{margin-top:14px;font-size:12.5px;color:var(--muted);text-align:center}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 8px}
+  .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:13px;color:var(--muted)}
+  .pill b{color:var(--ink)}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0 26px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .v{font:700 26px/1.1 inherit;font-variant-numeric:tabular-nums}
+  .card .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:4px}
+  .card.bad .v{color:var(--danger)}
+  .card.good .v{color:var(--accent)}
+  .card.extra .v{color:var(--extra)}
+
+  details.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+  details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:15px 18px;user-select:none}
+  details.sec>summary::-webkit-details-marker{display:none}
+  .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+  details[open]>summary .chev{transform:rotate(45deg)}
+  summary h2{margin:0;font-size:16px;font-weight:700}
+  summary .count{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .tag{font:600 11.5px/1 inherit;padding:5px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--muted)}
+  .tag.bad{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+  .tag.extra{background:var(--extra-soft);color:var(--extra);border-color:transparent}
+
+  .tablewrap{overflow-x:auto;border-top:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{position:sticky;top:0;background:#fbfaf8;text-align:right;font:600 11px/1.2 inherit;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th:nth-child(2),td:nth-child(2){text-align:left}
+  td{padding:8px 12px;border-bottom:1px solid #efede8;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.sku{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  td.nome{white-space:normal;min-width:220px}
+  tr.faltou{background:var(--danger-soft)}
+  tr.faltou td.dif{color:var(--danger);font-weight:700}
+  tr.sobrou{background:var(--extra-soft)}
+  tr.sobrou td.dif{color:var(--extra);font-weight:700}
+  td.dif.ok{color:var(--accent);font-weight:600}
+  .badge{display:inline-block;font:700 10.5px/1 inherit;letter-spacing:.4px;padding:4px 8px;border-radius:5px;color:#fff;margin-left:8px;vertical-align:1px}
+  .badge.faltou{background:var(--danger)}
+  .badge.sobrou{background:var(--extra)}
+  .badge.naopedido{background:#37474f}
+  .empty-msg{padding:20px 18px;font-size:13.5px;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
+  .alerta{margin:0 0 16px;padding:12px 16px;border-radius:8px;font-size:13px;background:var(--warn-soft);border-left:3px solid var(--warn);color:var(--warn)}
+  .hidden{display:none}
+
+  /* botão PDF dentro do cabeçalho da seção */
+  .btn-pdf{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border-radius:7px;padding:6px 12px;font:600 12px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn-pdf:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-pdf svg{display:block}
+
+  /* cabeçalho que só aparece na impressão */
+  .print-head{display:none}
+
+  /* ============ IMPRESSÃO ============ */
+  @media print{
+    @page{margin:14mm 10mm}
+    body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    /* esconde tudo, mostra só a seção alvo */
+    body.print-mode header,
+    body.print-mode .toolbar,
+    body.print-mode .cards,
+    body.print-mode #avisos,
+    body.print-mode #importArea{display:none !important}
+    body.print-mode details.sec{display:none !important}
+    body.print-mode details.sec.print-target{display:block !important;border:none;border-radius:0;margin:0;overflow:visible}
+    body.print-mode main{max-width:none;padding:0}
+    .print-target .btn-pdf,.print-target .chev{display:none !important}
+    .print-target>summary{padding:0 0 10px;cursor:default}
+    .print-target .print-head{display:block;font-size:11.5px;color:#555;margin:0 0 12px;padding-bottom:10px;border-bottom:2px solid #1d2025}
+    .print-target .print-head b{color:#1d2025}
+    .print-target .tablewrap{overflow:visible;border-top:1px solid #ccc}
+    table{font-size:11.5px}
+    th{position:static;padding:6px 8px}
+    td{padding:5px 8px}
+    /* não cortar linha no meio + repetir cabeçalho da tabela em cada página */
+    tr{page-break-inside:avoid;break-inside:avoid}
+    thead{display:table-header-group}
+    tr.faltou{background:var(--danger-soft) !important}
+    tr.sobrou{background:var(--extra-soft) !important}
+    .badge{border:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Conferência de Entrega <span>· Amorellie</span></h1>
+  <p>Importe a lista de compras (TXT) que enviamos para produção e a planilha de entrega que a fornecedora mandou. A página cruza os dois e mostra o que faltou, o que veio a mais e o resumo geral.</p>
+</header>
+<main>
+  <div id="importArea">
+    <div class="slots">
+      <label class="drop-zone" id="dropTxt">
+        <input type="file" id="fileTxt" accept=".txt,text/plain">
+        <div class="drop-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0e6b63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </div>
+        <strong>1 · Lista do pedido (TXT)</strong>
+        <div class="sub">o arquivo "lista-compras-amorellie.txt"<br>exportado da página de reposição</div>
+        <div class="ok hidden" id="okTxt"></div>
+      </label>
+      <label class="drop-zone" id="dropXlsx">
+        <input type="file" id="fileXlsx" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <div class="drop-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0e6b63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </div>
+        <strong>2 · Planilha da entrega (XLSX)</strong>
+        <div class="sub">a relação de entrega que a fornecedora<br>costuma enviar (ex.: "Relação entrega…")</div>
+        <div class="ok hidden" id="okXlsx"></div>
+      </label>
+    </div>
+    <div class="start-row">
+      <button class="btn" id="btnComparar" disabled>Comparar pedido × entrega</button>
+    </div>
+    <p class="hint">Os itens são cruzados pelo SKU (usando a aba "Nfe" ou "SKU" da planilha). Arraste os arquivos ou clique em cada campo.</p>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="toolbar">
+      <button class="btn ghost" id="btnVoltar">← Importar outros arquivos</button>
+      <span class="pill">Pedido: <b id="fnameTxt">—</b></span>
+      <span class="pill">Entrega: <b id="fnameXlsx">—</b></span>
+    </div>
+    <div id="avisos"></div>
+    <div class="cards" id="cards"></div>
+    <div id="secoes"></div>
+  </div>
+</main>
+
+<script>
+/* ================= CATÁLOGO AMORELLIE (SKU -> nome) ================= */
+const TAM = (skus, base, tamanhos) => skus.map((s,i)=>({sku:s, nome:base+" Tamanho:"+tamanhos[i]}));
+const T16 = ["A1","A2","B1","B2","C1","C2","D1","D2","E1","E2","F1","F2","H1","H2","K1","K2"];
+const T14 = T16.slice(0,14);
+const TP7 = ["PP","P","M","G","GG","EG","EGG"];
+const TP6 = ["P","M","G","GG","EG","EGG"];
+const TC4 = ["P","M","G","GG"];
+const TT7 = ["34 EPP","36 PP","38 P","40 e 42 M","44 e 46 G","48 e 50 GG","52 e 54 EG"];
+const P = n => "789116"+n;
+const Q = n => "764460"+n;
+
+const AMORELLIE = [].concat(
+  TAM(["081089","081096","081102","081119","081126","081133","081140","081157","081164","081171","081188","081195","081201","081218","081225","081232"].map(P),"Binder Faixa 15cm Preto",T16),
+  TAM(["081249","081256","081263","081270","081287","081294","081300","081317","081324","081331","081348","081355","081362","081379","081386","081393"].map(P),"Binder Faixa 15cm Bege",T16),
+  TAM(["081409","081416","081423","081430","081447","081454","081461","081478","081485","081492","081508","081515","081522","081539","081546","081553"].map(P),"Binder Faixa 15cm Branco",T16),
+  TAM(["074998","084981","084974","084967","084950","084943","084936","084929","084912","084905","084899","084882","084875","084868","084851","084844"].map(P),"Binder Faixa 19cm Preto",T16),
+  TAM(["084837","084820","084813","084806","084790","084783","084776","084769","084752","084745","084738","084721","084714","084707","084691","084684"].map(P),"Binder Faixa 19cm Bege",T16),
+  TAM(["081720","081737","081744","081751","081768","081775","081782","081799","081805","081812","081829","081836","081843","081850"].map(P),"Binder Faixa 10cm Bege",T14),
+  TAM(["080761","080778","080785","080792","080808","080815","080822","080839","080846","080853","080860","080877","080884","080891","080907","080914"].map(P),"Binder com Alca 19cm Preto",T16),
+  TAM(["080921","080938","080945","080952","080969","080976","080983","080990","081003","081010","081027","081034","081041","081058","081065","081072"].map(P),"Binder com Alca 19cm Bege",T16),
+  TAM(["081881","081898","081904","081911","081928","081935","081942","081959","081966","081973","081980","081997","082000","082017","082024","082031"].map(P),"Binder Faixa 23cm Preto",T16),
+  TAM(["082048","082055","082062","082079","082086","082093","082109","082116","082123","082130","082147","082154","082161","082178","082185","082192"].map(P),"Binder Faixa 23cm Bege",T16),
+  TAM(["084400","084417","084424","084431","084448","084455","084462","084479","084486","084493","084509","084516","084523","084530","084547","084554"].map(P),"Binder Colete 16cm Preto",T16),
+  TAM(["931143","931150","931167","931174","931181","931198","931204","931211","931228","931235","931242","931259","931266","931273","931280","931297"].map(Q),"Binder Colete 16cm - Bege",T16),
+  TAM(["931549","931556","931563","931570","931587","931594","931600","931617","931624","931631","931648","931655","931662","931679","931686","931693"].map(Q),"Binder com Alça 23cm Preto",T16),
+  TAM(["082697","082703","082710","082727","082734","082741"].map(P),"Cinta Reforcada Preta",TP6),
+  TAM(["082758","082765","082772","082789","082796","082802"].map(P),"Cinta Reforcada Bege",TP6),
+  TAM(["084011","084028","084035","084042","084059","084066"].map(P),"Cinta NiceT Preta",TP6),
+  TAM(["930689","930696","930702","930719","930726","930733"].map(Q),"Cinta NiceT Bege",TP6),
+  TAM(["082864","082871","082888","082895","082901","082918","082925"].map(P),"Cinta Boxer Preta",TP7),
+  TAM(["082932","082949","082956","082963","082970","082987","082994"].map(P),"Cinta Boxer Bege",TP7),
+  TAM(["083656","083663","083670","083687","083694","083700","083717"].map(P),"Cinta Strap Azul Marinho",TP7),
+  TAM(["082819","082826","082833","082840","082857","084998"].map(P),"Cinta Basica Preta",TP6),
+  TAM(["932287","932294","932300","932317","932324","932331","932348"].map(Q),"Cinta Strap Preta",TP7),
+  TAM(["082277","082284","082291","082307","082314","082321","082338"].map(P),"Cueca para Packer Preta",TP7),
+  TAM(["082413","082420","082437","082444","082451","082468","082475"].map(P),"Cueca para Packer Cinza Mescla",TP7),
+  TAM(["083878","083885","083892","083908","083915","083922","083939"].map(P),"Cueca para Packer Preta Lisa Box",TP7),
+  TAM(["083809","083816","083823","083830","083847","083854","083861"].map(P),"Cueca para Packer Cinza Lisa Box",TP7),
+  TAM(["083373","083380","083397","083403","083410","083427","083434"].map(P),"Cueca para Packer Rosa",TP7),
+  TAM(["083946","083953","083960","083977","083984","083991","084004"].map(P),"Cueca para Packer Bordo",TP7),
+  TAM(["083724","083731","083748","083755","083762","083779","083786"].map(P),"Cueca para Packer Mescla Escura",TP7),
+  TAM(["082345","082352","082369","082376","082383","082390","082406"].map(P),"Cueca para Packer Branca",TP7),
+  TAM(["082208","082215","082222","082239","082246","082253","082260"].map(P),"Cueca para Packer Azul Marinho",TP7),
+  TAM(["082482","082499","082505","082512","082529","082536","082543"].map(P),"Cueca para Packer Camuflada",TP7),
+  TAM(["083304","083311","083328","083335","083342","083359","083366"].map(P),"Cueca Boxer Abert Lateral Preta",TP7),
+  TAM(["083144","083151","083168","083175","083182","083199","083205"].map(P),"Cueca Slip Abert Lateral Preta",TP7),
+  TAM(["083441","083458","083465","083472","083489","083496","083502"].map(P),"Cueca para Packer Slip Azul Marinho",TP7),
+  TAM(["083212","083229","083236","083243","083250","083267","083274"].map(P),"Cueca para Packer Slip Vermelha",TP7),
+  TAM(["082550","082567","082574","082581","082598","082604","082611"].map(P),"Cueca com Volume Preta",TP7),
+  TAM(["084325","084332","084349","084356","084363","084370","084387"].map(P),"Cueca com Botao King Preta",TP7),
+  TAM(["083588","083595","083601","083618","083625","083632","083649"].map(P),"Cueca Microfibra Preta",TP7),
+  TAM(["083519","083526","083533","083540","083557","083564","083571"].map(P),"Cueca Microfibra Vermelha",TP7),
+  TAM(["931303","931310","931327","931334","931341","931358","931365"].map(Q),"Cueca TransT Preta",TT7),
+  TAM(["931372","931389","931396","931402","931419","931426","931433"].map(Q),"Cueca TransT Branca",TT7),
+  TAM(["931440","931457","931464","931471","931488","931495","931501"].map(Q),"Cueca TransT Azul Marinho",TT7),
+  TAM(["931709","931716","931723","931730","931747","931754","931761"].map(Q),"Cueca TransT Mescla Escuro",TT7),
+  TAM(["931983","931990","932003","932010","932027","932034","932041"].map(Q),"Cueca TransT Poliamida Preta",TT7),
+  TAM(["932065","932072","932089","932096","932102","932119","932126"].map(Q),"Cueca TransT Poliamida Bordo",TT7),
+  TAM(["084257","084264","084271","084288","084295","084301","084318"].map(P),"Cueca Absorvente para Packer",TP7),
+  TAM(["082628","082635","082642","082659","082666","082673","082680"].map(P),"Sunga para Packer Preta",TP7),
+  TAM(["932881","932898","932904","932911","932928","932935","932942"].map(Q),"Cueca com Bolsinho Preta",TP7),
+  TAM(["932959","932966","932973","932980","932997","933000","933017"].map(Q),"Cueca com Bolsinho Branca",TP7),
+  TAM(["084127","084134","084141","084158"].map(P),"Calcinha Aquendar Preta",TC4),
+  TAM(["084561","084578","084585","084592"].map(P),"Calcinha Aquendar Satim",TC4),
+  TAM(["084172","084189","084196","084202"].map(P),"Calcinha Aquendar Bordo",TC4),
+  TAM(["084219","084226","084233","084240"].map(P),"Calcinha Aquendar Perola",TC4)
+);
+
+/* ================= UTIL ================= */
+const norm = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function quebraNome(nome){
+  const m = String(nome).split(/\s*-?\s*Tamanho:?\s*/i);
+  return { base: m[0].trim().replace(/\s*-\s*$/,""), tam: (m[1]||"").trim() };
+}
+const SKU_POR_NOME = new Map();   // "base|tam" normalizado -> {sku,nome}
+const NOME_POR_SKU = new Map();   // sku -> nome do catálogo
+for(const it of AMORELLIE){
+  const {base,tam} = quebraNome(it.nome);
+  SKU_POR_NOME.set(norm(base)+"|"+norm(tam), it);
+  NOME_POR_SKU.set(it.sku, it.nome);
+}
+const ORDEM_SKU = new Map(AMORELLIE.map((it,i)=>[it.sku,i])); // p/ ordenar como o catálogo
+
+/* ================= PARSE TXT (pedido) ================= */
+function parsePedidoTxt(text){
+  const pedido = new Map();        // sku -> {sku,nome,qtd}
+  const naoMapeados = [];
+  const blocos = text.replace(/\r/g,"").split(/\n\s*\n/);
+  for(const bloco of blocos){
+    const linhas = bloco.split("\n").map(l=>l.trim()).filter(Boolean);
+    if(!linhas.length) continue;
+    const base = linhas[0];
+    for(let i=1;i<linhas.length;i++){
+      const m = /^\*?\s*(.+?):\s*(\d+)\s*$/.exec(linhas[i]);
+      if(!m) continue;
+      const tam = m[1].trim(), qtd = parseInt(m[2],10);
+      const it = SKU_POR_NOME.get(norm(base)+"|"+norm(tam));
+      if(it){
+        const ex = pedido.get(it.sku);
+        if(ex) ex.qtd += qtd;
+        else pedido.set(it.sku, {sku:it.sku, nome:it.nome, qtd});
+      } else {
+        naoMapeados.push(base+" / "+tam+" ("+qtd+")");
+      }
+    }
+  }
+  return { pedido, naoMapeados };
+}
+
+/* ================= PARSE XLSX (entrega) ================= */
+function parseEntregaXlsx(workbook){
+  // escolhe a aba com mais linhas no padrão SKU + quantidade
+  let melhor=null;
+  for(const nomeAba of workbook.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], {header:1, defval:null});
+    // localizar colunas: SKU = primeira célula que bate com catálogo; qtd = coluna "quantidade" do cabeçalho ou índice 2
+    let colQtd = 2;
+    for(const r of rows){
+      const idx = (r||[]).findIndex(c=>norm(c)==="quantidade");
+      if(idx>=0){ colQtd = idx; break; }
+    }
+    const entradas=[];
+    for(const r of rows){
+      if(!r) continue;
+      const sku = String(r[0]??"").trim();
+      if(!sku) continue;
+      const q = r[colQtd];
+      const qtd = typeof q==="number" ? q : parseFloat(String(q??"").replace(/\./g,"").replace(",","."));
+      if(isNaN(qtd)) continue;
+      entradas.push({sku, nome:String(r[1]??"").trim(), qtd});
+    }
+    const reconhecidos = entradas.filter(e=>NOME_POR_SKU.has(e.sku)).length;
+    if(!melhor || reconhecidos>melhor.reconhecidos) melhor = {nomeAba, entradas, reconhecidos};
+  }
+  if(!melhor || !melhor.reconhecidos) return null;
+  const entrega = new Map();       // sku -> {sku,nome,qtd}
+  for(const e of melhor.entradas){
+    if(e.qtd<=0) continue;         // linhas zeradas (aba SKU lista tudo) não contam como entregue
+    const ex = entrega.get(e.sku);
+    if(ex) ex.qtd += e.qtd;
+    else entrega.set(e.sku, {sku:e.sku, nome:NOME_POR_SKU.get(e.sku)||e.nome||e.sku, qtd:e.qtd});
+  }
+  return { entrega, aba: melhor.nomeAba };
+}
+
+/* ================= COMPARAÇÃO ================= */
+function comparar(pedido, entrega){
+  const skus = new Set([...pedido.keys(), ...entrega.keys()]);
+  const linhas=[];
+  for(const sku of skus){
+    const p = pedido.get(sku), e = entrega.get(sku);
+    const qPed = p? p.qtd : 0;
+    const qEnt = e? e.qtd : 0;
+    linhas.push({
+      sku,
+      nome: (p&&p.nome) || (e&&e.nome) || sku,
+      pedimos: qPed, veio: qEnt, dif: qEnt - qPed,
+      pedidoNaLista: !!p
+    });
+  }
+  linhas.sort((a,b)=>(ORDEM_SKU.get(a.sku)??1e9)-(ORDEM_SKU.get(b.sku)??1e9));
+  return linhas;
+}
+
+/* ================= UI ================= */
+const $=s=>document.querySelector(s);
+const fmt=n=>n.toLocaleString("pt-BR");
+let txtData=null, xlsxData=null;
+
+function bindDrop(zoneId, inputId, okId, handler, leitorBin){
+  const zone=$(zoneId), input=$(inputId);
+  input.addEventListener("change",()=>input.files[0]&&lerArq(input.files[0]));
+  ;["dragover","dragenter"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.add("over");}));
+  ;["dragleave","drop"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove("over");}));
+  zone.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) lerArq(f); });
+  function lerArq(f){
+    const r=new FileReader();
+    r.onload=()=>{ handler(r.result,f.name); zone.classList.add("loaded"); $(okId).classList.remove("hidden"); $(okId).textContent="✓ "+f.name; checaPronto(); };
+    leitorBin ? r.readAsArrayBuffer(f) : r.readAsText(f,"utf-8");
+  }
+}
+function checaPronto(){ $("#btnComparar").disabled = !(txtData && xlsxData); }
+
+bindDrop("#dropTxt","#fileTxt","#okTxt",(conteudo,nome)=>{ txtData={conteudo,nome}; }, false);
+bindDrop("#dropXlsx","#fileXlsx","#okXlsx",(conteudo,nome)=>{ xlsxData={conteudo,nome}; }, true);
+
+$("#btnComparar").addEventListener("click",()=>{
+  const avisos=[];
+  const {pedido, naoMapeados} = parsePedidoTxt(txtData.conteudo);
+  if(!pedido.size){ alert("Não consegui ler nenhum item do TXT. Confira se é a lista exportada da página de reposição."); return; }
+  if(naoMapeados.length) avisos.push("⚠ "+naoMapeados.length+" linha(s) do TXT não foram reconhecidas no catálogo e ficaram fora da comparação: "+naoMapeados.slice(0,8).join("; ")+(naoMapeados.length>8?"…":""));
+
+  let wb;
+  try{ wb = XLSX.read(xlsxData.conteudo, {type:"array"}); }
+  catch(err){ alert("Não consegui abrir a planilha. Confira se é um arquivo .xlsx válido."); return; }
+  const ent = parseEntregaXlsx(wb);
+  if(!ent){ alert("Não encontrei nenhuma aba com SKU + quantidade na planilha. A planilha precisa ter a aba 'Nfe' ou 'SKU' com os códigos dos produtos."); return; }
+
+  const linhas = comparar(pedido, ent.entrega);
+  renderResultado(linhas, ent.aba, avisos);
+});
+
+$("#btnVoltar").addEventListener("click",()=>{
+  $("#app").classList.add("hidden");
+  $("#importArea").classList.remove("hidden");
+  // limpa para permitir reimportar os mesmos arquivos
+  txtData=null; xlsxData=null;
+  $("#fileTxt").value=""; $("#fileXlsx").value="";
+  $("#dropTxt").classList.remove("loaded"); $("#dropXlsx").classList.remove("loaded");
+  $("#okTxt").classList.add("hidden"); $("#okXlsx").classList.add("hidden");
+  checaPronto();
+  window.scrollTo({top:0});
+});
+
+function linhaHtml(l, modo){
+  // modo: 'faltou' | 'sobrou' | 'resumo'
+  let cls="", difTxt, badge="";
+  if(l.dif<0){ cls="faltou"; difTxt="−"+fmt(-l.dif); badge=`<span class="badge faltou">FALTOU ${fmt(-l.dif)}</span>`; }
+  else if(l.dif>0){ cls="sobrou"; difTxt="+"+fmt(l.dif); badge = l.pedidoNaLista ? `<span class="badge sobrou">VEIO +${fmt(l.dif)}</span>` : `<span class="badge naopedido">NÃO PEDIDO</span>`; }
+  else { difTxt="✓"; }
+  return `<tr class="${cls}">
+    <td class="sku">${l.sku}</td>
+    <td class="nome">${l.nome}${badge}</td>
+    <td>${l.pedidoNaLista? fmt(l.pedimos) : "—"}</td>
+    <td>${fmt(l.veio)}</td>
+    <td class="dif ${l.dif===0?'ok':''}">${difTxt}</td>
+  </tr>`;
+}
+
+function secao(id, titulo, linhas, tagHtml, vazioMsg, abrir){
+  const corpo = linhas.length
+    ? `<div class="tablewrap"><table>
+        <thead><tr><th>SKU</th><th>Produto</th><th>Pedimos</th><th>Veio</th><th>Diferença</th></tr></thead>
+        <tbody>${linhas.map(l=>linhaHtml(l)).join("")}</tbody></table></div>`
+    : `<div class="empty-msg">${vazioMsg}</div>`;
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  return `<details class="sec" data-print-id="${id}" ${abrir?"open":""}>
+    <summary><span class="chev"></span><h2>${titulo}</h2><span class="count">
+      ${tagHtml}
+      <button type="button" class="btn-pdf" title="Imprimir / salvar em PDF só esta seção">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        PDF
+      </button>
+    </span></summary>
+    <div class="print-head">
+      <b>Conferência de Entrega · Amorellie — ${titulo}</b><br>
+      Pedido: ${txtData? txtData.nome:""} &nbsp;·&nbsp; Entrega: ${xlsxData? xlsxData.nome:""} &nbsp;·&nbsp; Gerado em ${hoje}
+    </div>
+    ${corpo}
+  </details>`;
+}
+
+function renderResultado(linhas, aba, avisos){
+  const faltaram = linhas.filter(l=>l.dif<0);
+  const sobraram = linhas.filter(l=>l.dif>0);
+  const naoPedidos = sobraram.filter(l=>!l.pedidoNaLista);
+  const totPedido  = linhas.reduce((s,l)=>s+l.pedimos,0);
+  const totVeio    = linhas.reduce((s,l)=>s+l.veio,0);
+  const totFaltou  = faltaram.reduce((s,l)=>s-l.dif,0);
+  const totAMais   = sobraram.reduce((s,l)=>s+l.dif,0);
+  const exatos     = linhas.filter(l=>l.pedidoNaLista && l.dif===0).length;
+
+  $("#fnameTxt").textContent = txtData.nome;
+  $("#fnameXlsx").textContent = xlsxData.nome+" (aba "+aba+")";
+  $("#avisos").innerHTML = avisos.map(a=>`<div class="alerta">${a}</div>`).join("");
+
+  $("#cards").innerHTML = `
+    <div class="card"><div class="v">${fmt(totPedido)}</div><div class="l">unid. pedidas</div></div>
+    <div class="card good"><div class="v">${fmt(totVeio)}</div><div class="l">unid. entregues</div></div>
+    <div class="card ${totFaltou?"bad":""}"><div class="v">${fmt(totFaltou)}</div><div class="l">unid. faltaram</div></div>
+    <div class="card ${totAMais?"extra":""}"><div class="v">${fmt(totAMais)}</div><div class="l">unid. a mais</div></div>
+    <div class="card"><div class="v">${fmt(exatos)}</div><div class="l">itens exatos ✓</div></div>`;
+
+  $("#secoes").innerHTML =
+    secao("faltaram","Faltaram (pedimos mas não veio tudo)",faltaram,
+      faltaram.length?`<span class="tag bad">${faltaram.length} itens · ${fmt(totFaltou)} un</span>`:`<span class="tag">0 itens</span>`,
+      "✓ Nada faltou — tudo o que foi pedido veio na quantidade certa ou a mais.", false) +
+    secao("sobraram","Vieram a mais (quantidade extra ou item não pedido)",sobraram,
+      (sobraram.length?`<span class="tag extra">${sobraram.length} itens · +${fmt(totAMais)} un</span>`:`<span class="tag">0 itens</span>`)+
+      (naoPedidos.length?` <span class="tag extra">${naoPedidos.length} não pedidos</span>`:""),
+      "✓ Nada veio a mais.", false) +
+    secao("resumo","Resumo geral (pedido × entrega, item a item)",linhas,
+      `<span class="tag">${linhas.length} itens</span>`,
+      "Nenhum item para mostrar.", false);
+
+  $("#importArea").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  window.scrollTo({top:0});
+}
+
+/* ---- imprimir/PDF de uma seção ---- */
+function imprimirSecao(sec){
+  const estavaAberta = sec.open;
+  sec.open = true;                              // garante a tabela visível na impressão
+  document.body.classList.add("print-mode");
+  sec.classList.add("print-target");
+  const limpar = ()=>{
+    document.body.classList.remove("print-mode");
+    sec.classList.remove("print-target");
+    sec.open = estavaAberta || sec.open;
+    window.removeEventListener("afterprint", limpar);
+  };
+  window.addEventListener("afterprint", limpar);
+  setTimeout(()=>window.print(), 50);
+  setTimeout(limpar, 3000);                     // segurança caso afterprint não dispare
+}
+document.addEventListener("click",e=>{
+  const btn = e.target.closest(".btn-pdf");
+  if(!btn) return;
+  e.preventDefault(); e.stopPropagation();      // não deixa o clique minimizar a seção
+  const sec = btn.closest("details.sec");
+  if(sec) imprimirSecao(sec);
+});
+
+if (typeof module !== "undefined") module.exports = { parsePedidoTxt, parseEntregaXlsx, comparar, AMORELLIE };
+</script>
+</body>
+</html>

@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadoras de Produção — Packers</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f1ee; --surface: #fff; --surface2: #faf9f7;
+  --border: #e2e0db; --border-strong: #c9c7c0;
+  --text: #181815; --muted: #7a7870;
+  --accent: #2563eb; --accent-light: #eff4ff; --accent-mid: #bfcffd;
+  --orange: #c2410c; --orange-light: #fff4ee; --orange-mid: #fed7aa;
+  --green: #166534; --green-light: #f0fdf4; --green-mid: #bbf7d0;
+  --red: #991b1b;
+  --r: 12px; --r-sm: 7px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; font-size: 14px; min-height: 100vh; }
+
+header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 32px; height: 54px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 50;
+}
+.hlogo { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.hlogo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.hdate { font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+main { max-width: 900px; margin: 0 auto; padding: 32px 20px; }
+
+.ph { margin-bottom: 24px; }
+.ph-title { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.ph-title span { color: var(--accent); }
+.ph-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* COLLAPSIBLE SECTION */
+.sec { border-radius: var(--r); overflow: hidden; margin-bottom: 14px; border: 1.5px solid var(--border); background: var(--surface); }
+.sec-head { padding: 14px 20px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.sec-head:hover { filter: brightness(0.97); }
+.sec-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.sec-title { font-size: 15px; font-weight: 700; flex: 1; }
+.sec-icon { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 11px; font-weight: 700; transition: transform 0.2s; background: rgba(0,0,0,0.09); }
+.sec-icon.open { transform: rotate(90deg); }
+.sec-body { display: none; padding: 20px 22px; }
+.sec-body.open { display: block; }
+
+/* themed sections */
+.sec-tempo  { border-color: var(--accent-mid); }
+.sec-tempo .sec-head { background: var(--accent-light); }
+.sec-tempo .sec-title, .sec-tempo .sec-icon { color: #1e40af; }
+.sec-remessa { border-color: #c4b5fd; }
+.sec-remessa .sec-head { background: #f0e9ff; }
+.sec-remessa .sec-title, .sec-remessa .sec-icon { color: #4c1d95; }
+.sec-sobra { border-color: #99d6ca; }
+.sec-sobra .sec-head { background: #eefaf8; }
+.sec-sobra .sec-title, .sec-sobra .sec-icon { color: #0e5c50; }
+.sec-vcalc { border-color: #e9d87a; }
+.sec-vcalc .sec-head { background: #fffdf0; }
+.sec-vcalc .sec-title, .sec-vcalc .sec-icon { color: #92400e; }
+
+/* INPUTS */
+.num-input {
+  font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600;
+  width: 100px; text-align: center;
+  background: var(--surface2); border: 1.5px solid var(--border-strong);
+  border-radius: var(--r-sm); color: var(--text); padding: 8px 0; outline: none;
+  transition: border-color 0.15s; -moz-appearance: textfield;
+}
+.num-input::-webkit-inner-spin-button, .num-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.num-input:focus { border-color: var(--accent); }
+.num-input::placeholder { color: #d4d4ce; font-weight: 400; }
+.sel-input {
+  font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 500;
+  background: var(--surface2); border: 1.5px solid var(--border-strong);
+  border-radius: var(--r-sm); color: var(--text);
+  padding: 10px 14px; outline: none; cursor: pointer; min-width: 200px;
+}
+.sel-input:focus { border-color: var(--accent); }
+.hint { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.6; }
+
+.btn { font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 14px; padding: 11px 24px; border-radius: var(--r-sm); border: none; cursor: pointer; transition: all 0.14s; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-ghost { background: transparent; border: 1.5px solid var(--border-strong); color: var(--muted); }
+.btn-ghost:hover { color: var(--text); border-color: var(--text); }
+.btn-sm { font-size: 12px; padding: 7px 14px; }
+
+/* TEMPO: model rows */
+.tempo-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.tempo-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 10px 14px;
+}
+.tempo-row .limite-info { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+.tempo-remove {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid var(--border-strong); background: var(--surface);
+  color: var(--muted); cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; transition: all 0.14s;
+}
+.tempo-remove:hover { border-color: var(--red); color: var(--red); }
+
+/* TEMPO results */
+.tempo-result { display: none; margin-top: 18px; }
+.tempo-result.show { display: block; }
+.tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+@media (max-width: 600px) { .tr-grid { grid-template-columns: 1fr; } }
+.tr-box {
+  background: var(--accent-light); border: 1.5px solid var(--accent-mid);
+  border-radius: var(--r-sm); padding: 18px 20px; text-align: center;
+}
+.tr-box-val { font-family: 'JetBrains Mono', monospace; font-size: 36px; font-weight: 600; letter-spacing: -2px; color: #1e40af; line-height: 1; }
+.tr-box-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 600; margin-top: 6px; }
+.tr-box-margin { font-size: 12px; color: var(--orange); font-weight: 600; margin-top: 8px; font-family: 'JetBrains Mono', monospace; }
+.tr-detail { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
+table.tdt { width: 100%; border-collapse: collapse; }
+table.tdt th { font-size: 10px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--border); background: var(--surface2); }
+table.tdt th:not(:first-child) { text-align: right; }
+table.tdt td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+table.tdt td:not(:first-child) { text-align: right; font-family: 'JetBrains Mono', monospace; }
+table.tdt tbody tr:last-child td { border-bottom: none; }
+
+/* REMESSA TABLE (reused styles) */
+table.rt { width: 100%; border-collapse: collapse; }
+table.rt th { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #4c1d95; padding: 11px 16px; text-align: left; background: #f5f2ff; border-bottom: 1px solid #c4b5fd; }
+table.rt th:last-child { text-align: center; }
+table.rt td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #e5d9ff; vertical-align: middle; }
+table.rt tbody tr:last-child td { border-bottom: none; }
+.rt-scale { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; color: #4c1d95; background: #ede9fe; border: 1.5px solid #c4b5fd; border-radius: 6px; padding: 5px 14px; display: inline-block; min-width: 80px; text-align: center; }
+.rt-scale-b { color: #1e40af; background: #eff6ff; border-color: #93c5fd; }
+.rt-qty { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 700; color: var(--text); }
+.rt-label { font-weight: 600; font-size: 13px; }
+.pname { font-weight: 600; }
+.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+.calc-empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
+.calc-model-head { font-size: 13px; font-weight: 700; color: #4c1d95; padding: 10px 0 12px; }
+.calc-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+
+/* VCALC (vertebra excess) */
+.vcalc-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.vcalc-tab { padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--border); background: var(--surface2); color: var(--muted); transition: all 0.14s; user-select: none; }
+.vcalc-tab.active { background: #fffdf0; border-color: #1a1a18; color: #1a1a18; font-weight: 700; box-shadow: 0 0 0 1px #1a1a18; }
+.vcalc-panel { display: none; }
+.vcalc-panel.active { display: block; }
+.vcalc-desc { font-size: 12px; color: var(--muted); line-height: 1.7; background: var(--surface2); border-radius: var(--r-sm); padding: 10px 14px; margin-bottom: 16px; border: 1px solid var(--border); }
+.vcalc-desc strong { color: var(--text); }
+.vcalc-inputs { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; align-items: flex-end; }
+.vcalc-field { display: flex; flex-direction: column; gap: 5px; }
+.vcalc-field label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+.vcalc-field label .big-letter { font-size: 17px; font-weight: 800; color: var(--text); vertical-align: middle; }
+.vcalc-field .field-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.vcalc-num { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600; width: 110px; text-align: center; background: var(--surface2); border: 1.5px solid var(--border-strong); border-radius: var(--r-sm); color: var(--text); padding: 8px 0; outline: none; -moz-appearance: textfield; }
+.vcalc-num::-webkit-inner-spin-button, .vcalc-num::-webkit-outer-spin-button { -webkit-appearance: none; }
+.vcalc-num::placeholder { color: #d4d4ce; font-weight: 400; }
+.vcalc-num:focus { border-color: #b45309; }
+.vcalc-num.highlight { border-color: #e9d87a; background: #fffdf0; }
+.vcalc-result { background: #fffdf0; border: 1.5px solid #e9d87a; border-radius: var(--r-sm); padding: 16px 18px; font-size: 14px; line-height: 1.8; display: none; }
+.vcalc-result.show { display: block; }
+.vcalc-result .res-line { display: flex; align-items: baseline; gap: 8px; }
+.vcalc-result .res-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; min-width: 130px; }
+.vcalc-result .res-val { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: #92400e; background: #fff; border: 1.5px solid #e9d87a; border-radius: 6px; padding: 3px 14px; }
+.vcalc-result .res-note { font-size: 12px; color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px solid #e9d87a; }
+.vcalc-error { color: #c2410c; font-size: 13px; font-weight: 600; padding: 10px 0; display: none; }
+.vcalc-error.show { display: block; }
+
+/* SOBRA */
+.sobra-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.sobra-result-empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hlogo"><div class="hlogo-dot"></div>Calculadoras de Produção</div>
+  <div class="hdate" id="hDate"></div>
+</header>
+<main>
+
+<div class="ph">
+  <div class="ph-title">Calculadoras <span>rápidas</span></div>
+  <div class="ph-sub">Ferramentas de apoio à produção — sem necessidade de importar planilha</div>
+</div>
+
+<!-- ═══ SEÇÃO 1: TEMPO DE PRODUÇÃO ═══ -->
+<div class="sec sec-tempo">
+  <div class="sec-head" onclick="toggleSec('tempo')">
+    <span class="sec-dot" style="background:#2563eb"></span>
+    <span class="sec-title">⏱ Tempo de produção</span>
+    <span class="sec-icon" id="icon-tempo">&#9658;</span>
+  </div>
+  <div class="sec-body" id="body-tempo">
+    <div class="hint">Adicione os modelos e quantidades que precisam ser produzidos. O cálculo considera o limite de moldes de cada modelo por produção e que modelos diferentes podem ser produzidos em paralelo no mesmo dia.</div>
+    <div class="tempo-rows" id="tempoRows"></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:18px;">
+      <button class="btn btn-ghost btn-sm" onclick="addTempoRow()">+ Adicionar modelo</button>
+      <button class="btn btn-primary" onclick="calcTempo()">Calcular tempo</button>
+    </div>
+    <div class="tempo-result" id="tempoResult">
+      <div class="tr-grid">
+        <div class="tr-box">
+          <div class="tr-box-val" id="tr1prod"></div>
+          <div class="tr-box-lbl">1 produção por dia</div>
+          <div class="tr-box-margin" id="tr1margin"></div>
+        </div>
+        <div class="tr-box">
+          <div class="tr-box-val" id="tr2prod"></div>
+          <div class="tr-box-lbl">2 produções por dia</div>
+          <div class="tr-box-margin" id="tr2margin"></div>
+        </div>
+      </div>
+      <div class="tr-detail">
+        <table class="tdt">
+          <thead><tr><th>Modelo</th><th>Quantidade</th><th>Moldes/produção</th><th>Dias (1 prod/dia)</th><th>Dias (2 prod/dia)</th></tr></thead>
+          <tbody id="tempoTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SEÇÃO 2: CALCULADORA DE REMESSA ═══ -->
+<div class="sec sec-remessa">
+  <div class="sec-head" onclick="toggleSec('remessa')">
+    <span class="sec-dot" style="background:#7c3aed"></span>
+    <span class="sec-title">⚗️ Calculadora de remessa</span>
+    <span class="sec-icon" id="icon-remessa">&#9658;</span>
+  </div>
+  <div class="sec-body" id="body-remessa">
+    <div class="calc-row">
+      <select class="sel-input" id="calcModel" onchange="calcRemessa()">
+        <option value="">Selecione o modelo...</option>
+      </select>
+      <input type="number" class="num-input" id="calcQty" placeholder="0" min="1" max="9999" oninput="calcRemessa()">
+      <div style="font-size:12px;color:var(--muted)">unidades<br><span id="calcInfo" style="font-family:'JetBrains Mono',monospace;font-size:11px;"></span></div>
+    </div>
+    <div id="calcResult"><div class="calc-empty">Selecione um modelo e informe a quantidade.</div></div>
+  </div>
+</div>
+
+<!-- ═══ SEÇÃO 3: SOBRA DE SILICONE ═══ -->
+<div class="sec sec-sobra">
+  <div class="sec-head" onclick="toggleSec('sobra')">
+    <span class="sec-dot" style="background:#0e7c6e"></span>
+    <span class="sec-title">♻️ Aproveitamento de sobra de silicone</span>
+    <span class="sec-icon" id="icon-sobra">&#9658;</span>
+  </div>
+  <div class="sec-body" id="body-sobra">
+    <div class="hint">Informe quanto sobrou de silicone (em gramas). O sistema mostra quais packers cabem nessa sobra, priorizando o que aproveita mais material (considerando margem de 10g de perda).</div>
+    <div class="sobra-row">
+      <input type="number" class="num-input" id="sobraQtd" placeholder="300" min="1" max="9999" oninput="calcSobra()" style="border-color:#99d6ca">
+      <span style="font-size:13px;color:var(--muted)">gramas de sobra</span>
+    </div>
+    <div id="sobraResult"><div class="sobra-result-empty">Informe a quantidade de sobra em gramas.</div></div>
+  </div>
+</div>
+
+<!-- ═══ SEÇÃO 4: EXCESSO VERTEBRA ═══ -->
+<div class="sec sec-vcalc">
+  <div class="sec-head" onclick="toggleSec('vcalc')">
+    <span class="sec-dot" style="background:#b45309"></span>
+    <span class="sec-title">🦴 Calculadora de excesso — Vertebra</span>
+    <span class="sec-icon" id="icon-vcalc">&#9658;</span>
+  </div>
+  <div class="sec-body" id="body-vcalc">
+    <div class="vcalc-tabs">
+      <div class="vcalc-tab active" id="vtab-mole" onclick="switchVTab('mole')">Parte Mole (pote pequeno)</div>
+      <div class="vcalc-tab" id="vtab-duro" onclick="switchVTab('duro')">Duro (pote grande)</div>
+    </div>
+
+    <div class="vcalc-panel active" id="vpanel-mole">
+      <div class="vcalc-desc">Proporção <strong>1:2</strong> (B primeiro, depois A).<br>
+      Começa jogando <strong>B - Fosco</strong> (2x) e depois <strong>A - Clarinho</strong> (x).<br>
+      Se a Parte A foi além do esperado, informe os valores para calcular até quanto deve ir o B para reequilibrar.</div>
+      <div class="vcalc-inputs">
+        <div class="vcalc-field"><label><span class="big-letter">B</span> previsto (meta)</label><div class="field-sub">Início</div><input type="number" class="vcalc-num" id="mole_b_meta" placeholder="124" oninput="calcMole()"></div>
+        <div class="vcalc-field"><label><span class="big-letter">A</span> previsto (meta)</label><div class="field-sub">FIM</div><input type="number" class="vcalc-num" id="mole_a_meta" placeholder="auto" readonly style="background:#f5f5f2;cursor:not-allowed;opacity:0.75"></div>
+        <div class="vcalc-field"><label><span class="big-letter">A</span> real (chegou)</label><div class="field-sub">&nbsp;</div><input type="number" class="vcalc-num highlight" id="mole_a_real" placeholder="190" oninput="calcMole()"></div>
+      </div>
+      <div class="vcalc-error" id="mole_err"></div>
+      <div class="vcalc-result" id="mole_result">
+        <div class="res-line"><span class="res-label">B deve ir até</span><span class="res-val" id="mole_b_novo"></span></div>
+        <div class="res-line" style="margin-top:8px"><span class="res-label">Excesso na Parte A</span><span class="res-val" id="mole_excesso_a" style="font-size:16px;color:#7c3aed;border-color:#c4b5fd;background:#f5f3ff;"></span></div>
+        <div class="res-note" id="mole_note"></div>
+      </div>
+    </div>
+
+    <div class="vcalc-panel" id="vpanel-duro">
+      <div class="vcalc-desc">Proporção <strong>2:1</strong> (A primeiro, depois B).<br>
+      Começa jogando <strong>A</strong> (2x) e depois <strong>B</strong> (x).<br>
+      Remessa padrão: A vai até <strong>480g</strong>, B vai até <strong>720g</strong> na balança.<br>
+      Se a Parte B passou do previsto, informe os valores para calcular até onde deve ir a Parte A.</div>
+      <div class="vcalc-inputs">
+        <div class="vcalc-field"><label><span class="big-letter">A</span> previsto (meta)</label><div class="field-sub">Início</div><input type="number" class="vcalc-num" id="duro_a_meta" placeholder="480" oninput="calcDuro()"></div>
+        <div class="vcalc-field"><label><span class="big-letter">B</span> previsto (meta)</label><div class="field-sub">FIM</div><input type="number" class="vcalc-num" id="duro_b_meta" placeholder="auto" readonly style="background:#f5f5f2;cursor:not-allowed;opacity:0.75"></div>
+        <div class="vcalc-field"><label><span class="big-letter">B</span> real (chegou)</label><div class="field-sub">&nbsp;</div><input type="number" class="vcalc-num highlight" id="duro_b_real" placeholder="730" oninput="calcDuro()"></div>
+      </div>
+      <div class="vcalc-error" id="duro_err"></div>
+      <div class="vcalc-result" id="duro_result">
+        <div class="res-line"><span class="res-label">A deve ir até</span><span class="res-val" id="duro_a_novo"></span></div>
+        <div class="res-line" style="margin-top:8px"><span class="res-label">Excesso na Parte B</span><span class="res-val" id="duro_excesso_b" style="font-size:16px;color:#7c3aed;border-color:#c4b5fd;background:#f5f3ff;"></span></div>
+        <div class="res-note" id="duro_note"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+<script>
+document.getElementById('hDate').textContent = new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+
+// ═══ DADOS ═══════════════════════════════════════════════════════════════════
+var PACKER_LIMITS = {
+  'packer allday': 8, 'packer bmonster': 11, 'packer broll': 15,
+  'packer firerex': 18, 'packer fireroll': 15, 'packer fire-replic': 21,
+  'packer growup': 7, 'packer kings': 6, 'packer kmagic': 5,
+  'packer mr clone': 23, 'packer mr flex': 21, 'packer mr long': 10,
+  'packer peti': 10, 'packer plufin': 12, 'packer princesx': 10,
+  'packer replic': 21, 'packer stp': 10, 'packer superup': 5,
+  'packer trex': 18, 'packer xmall': 10, 'packer tkard': 8,
+  'nariz silicone': 4, 'orelha silicone': 4, 'sexball': 5, 'sutura de silicone': 3
+};
+
+var REMESSA_LIMITS = {
+  'packer allday': 8, 'packer bmonster': 10, 'packer broll': 10,
+  'packer firerex': 6, 'packer fireroll': 10, 'packer fire-replic': 10,
+  'packer growup': 5, 'packer kings': 3, 'packer kmagic': 5,
+  'packer mr clone': 14, 'packer mr flex': 14, 'packer mr long': 10,
+  'packer peti': 5, 'packer plufin': 6, 'packer princesx': 5,
+  'packer replic': 10, 'packer stp': 5, 'packer superup': 5,
+  'packer trex': 6, 'packer xmall': 5, 'packer tkard': 8,
+  'nariz silicone': 4, 'orelha silicone': 4, 'sexball': 5, 'sutura de silicone': 2
+};
+
+var PACKER_WEIGHTS = {
+  'packer allday': 160, 'packer bmonster': 296, 'packer broll': 290,
+  'packer firerex': 278, 'packer fireroll': 380, 'packer fire-replic': 366,
+  'packer growup': 58, 'packer kings': 364, 'packer kmagic': 270,
+  'packer mr clone': 168, 'packer mr flex': 188, 'packer mr long': 188,
+  'packer peti': 96, 'packer plufin': 84, 'packer princesx': 330,
+  'packer replic': 300, 'packer stp': 156, 'packer superup': 124,
+  'packer trex': 242, 'packer xmall': 154, 'packer tkard': 232,
+  'nariz silicone': 14, 'orelha silicone': 16, 'sexball': 70, 'sutura de silicone': 15
+};
+
+var MODEL_NAMES = {
+  'packer allday':'Packer Allday','packer bmonster':'Packer Bmonster','packer broll':'Packer Broll',
+  'packer firerex':'Packer FireRex','packer fireroll':'Packer FireRoll','packer fire-replic':'Packer Fire-Replic',
+  'packer growup':'Packer GrowUp','packer kings':'Packer KingS','packer kmagic':'Packer KMagic',
+  'packer mr clone':'Packer Mr Clone','packer mr flex':'Packer Mr Flex','packer mr long':'Packer Mr Long',
+  'packer peti':'Packer Peti','packer plufin':'Packer Plufin','packer princesx':'Packer PrinceSx',
+  'packer replic':'Packer Replic','packer stp':'Packer STP','packer superup':'Packer SuperUp',
+  'packer trex':'Packer Trex','packer xmall':'Packer Xmall','packer tkard':'Packer TKard',
+  'nariz silicone':'Nariz Silicone','orelha silicone':'Orelha Silicone','sexball':'SexBall','sutura de silicone':'Sutura de Silicone'
+};
+
+function getAdditional(totalG) {
+  if (totalG <= 650) return 12;
+  if (totalG <= 1000) return 16;
+  if (totalG <= 1950) return 20;
+  return 40;
+}
+function round2g(g) { return Math.ceil(g / 2) * 2; }
+
+function buildModelOptions(includeAll) {
+  var html = '<option value="">Selecione o modelo...</option>';
+  Object.keys(MODEL_NAMES).forEach(function(k) {
+    html += '<option value="' + k + '">' + MODEL_NAMES[k] + '</option>';
+  });
+  return html;
+}
+
+// ═══ TOGGLE SECTIONS ══════════════════════════════════════════════════════════
+function toggleSec(id) {
+  var b = document.getElementById('body-' + id);
+  var i = document.getElementById('icon-' + id);
+  b.classList.toggle('open');
+  i.classList.toggle('open');
+}
+
+// ═══ SEÇÃO 1: TEMPO DE PRODUÇÃO ═══════════════════════════════════════════════
+var tempoRowCount = 0;
+
+function addTempoRow() {
+  var id = ++tempoRowCount;
+  var div = document.createElement('div');
+  div.className = 'tempo-row';
+  div.id = 'trow-' + id;
+  div.innerHTML =
+    '<select class="sel-input" style="flex:1;min-width:160px" onchange="onTempoModel(' + id + ')" id="tmodel-' + id + '">' + buildModelOptions() + '</select>'
+    + '<input type="number" class="num-input" style="width:90px;font-size:20px" id="tqty-' + id + '" placeholder="0" min="1" max="99999">'
+    + '<span class="limite-info" id="tinfo-' + id + '"></span>'
+    + '<button class="tempo-remove" onclick="removeTempoRow(' + id + ')" title="Remover">×</button>';
+  document.getElementById('tempoRows').appendChild(div);
+}
+
+function removeTempoRow(id) {
+  var el = document.getElementById('trow-' + id);
+  if (el) el.remove();
+}
+
+function onTempoModel(id) {
+  var sel = document.getElementById('tmodel-' + id);
+  var info = document.getElementById('tinfo-' + id);
+  var key = sel.value;
+  if (key && PACKER_LIMITS[key] !== undefined) {
+    info.textContent = 'limite: ' + PACKER_LIMITS[key] + ' moldes/produção';
+  } else {
+    info.textContent = '';
+  }
+}
+
+function calcTempo() {
+  var rows = document.querySelectorAll('.tempo-row');
+  var items = [];
+  rows.forEach(function(row) {
+    var sel = row.querySelector('select');
+    var qty = parseInt(row.querySelector('input').value) || 0;
+    if (sel.value && qty > 0) {
+      items.push({ key: sel.value, nome: MODEL_NAMES[sel.value], qty: qty, limite: PACKER_LIMITS[sel.value] || 20 });
+    }
+  });
+
+  if (!items.length) { alert('Adicione ao menos um modelo com quantidade.'); return; }
+
+  // Each model can be produced in parallel (different molds).
+  // Days for a model = ceil(qty / (limite * producoesPorDia))
+  // Total days = the MAX across models (they run simultaneously each day)
+  var rowsHtml = '';
+  var max1 = 0, max2 = 0;
+  items.forEach(function(it) {
+    var d1 = Math.ceil(it.qty / it.limite);
+    var d2 = Math.ceil(it.qty / (it.limite * 2));
+    if (d1 > max1) max1 = d1;
+    if (d2 > max2) max2 = d2;
+    rowsHtml += '<tr>'
+      + '<td style="font-weight:600">' + it.nome + '</td>'
+      + '<td>' + it.qty + '</td>'
+      + '<td>' + it.limite + '</td>'
+      + '<td style="font-weight:700;color:#1e40af">' + d1 + 'd</td>'
+      + '<td style="font-weight:700;color:#1e40af">' + d2 + 'd</td>'
+      + '</tr>';
+  });
+
+  var margin1 = Math.ceil(max1 * 0.3);
+  var margin2 = Math.ceil(max2 * 0.3);
+
+  document.getElementById('tr1prod').textContent = max1 + ' dia' + (max1 > 1 ? 's' : '');
+  document.getElementById('tr2prod').textContent = max2 + ' dia' + (max2 > 1 ? 's' : '');
+  document.getElementById('tr1margin').textContent = '+ margem de ' + margin1 + ' dia' + (margin1 > 1 ? 's' : '') + ' (~30%) = ' + (max1 + margin1) + 'd no total';
+  document.getElementById('tr2margin').textContent = '+ margem de ' + margin2 + ' dia' + (margin2 > 1 ? 's' : '') + ' (~30%) = ' + (max2 + margin2) + 'd no total';
+  document.getElementById('tempoTbody').innerHTML = rowsHtml;
+  document.getElementById('tempoResult').classList.add('show');
+}
+
+// Initialize with one empty row
+addTempoRow();
+
+// ═══ SEÇÃO 2: CALCULADORA DE REMESSA ══════════════════════════════════════════
+document.getElementById('calcModel').innerHTML = buildModelOptions();
+
+function calcRemessa() {
+  var modelKey = document.getElementById('calcModel').value;
+  var qty = parseInt(document.getElementById('calcQty').value) || 0;
+  var infoEl = document.getElementById('calcInfo');
+  var resultEl = document.getElementById('calcResult');
+
+  if (!modelKey) { resultEl.innerHTML = '<div class="calc-empty">Selecione um modelo e informe a quantidade.</div>'; infoEl.textContent = ''; return; }
+
+  var weight = PACKER_WEIGHTS[modelKey];
+  var batchSize = REMESSA_LIMITS[modelKey] || 5;
+  var moldesMax = PACKER_LIMITS[modelKey] || 20;
+
+  infoEl.textContent = weight ? (weight + 'g/un · max ' + batchSize + '/remessa · limite ' + moldesMax + '/dia') : 'peso não cadastrado';
+
+  if (!weight || qty <= 0) { resultEl.innerHTML = '<div class="calc-empty">Informe a quantidade de unidades.</div>'; return; }
+
+  var batches = [];
+  var rem = qty;
+  while (rem > 0) {
+    var m = Math.min(rem, batchSize);
+    var rawT = m * weight;
+    var adic = getAdditional(rawT);
+    var total = rawT + adic;
+    var rawA = round2g(total / 2);
+    var rawB = round2g(rawA * 2);
+    batches.push({ moldes: m, parteA: (rawA/1000).toFixed(3), parteB: (rawB/1000).toFixed(3) });
+    rem -= m;
+  }
+
+  var modelName = MODEL_NAMES[modelKey];
+  var html = '<div class="calc-model-head">' + modelName + ' — ' + qty + ' un — ' + batches.length + ' remessa' + (batches.length > 1 ? 's' : '') + '</div>';
+  html += '<div style="overflow-x:auto"><table class="rt"><thead><tr><th>Remessa</th><th>Parte <span style="font-size:15px;font-weight:900;color:#1a1a18">A</span> (até)</th><th>Parte <span style="font-size:15px;font-weight:900;color:#1a1a18">B</span> (até)</th><th style="text-align:center">Moldes</th></tr></thead><tbody>';
+  batches.forEach(function(b, i) {
+    var rowBg = i % 2 === 1 ? 'background:#fff7ed' : 'background:#f8f4ff';
+    html += '<tr style="' + rowBg + '">'
+      + '<td class="rt-label" style="color:var(--muted);font-weight:500">R' + (i+1) + '</td>'
+      + '<td><span class="rt-scale">' + b.parteA + ' kg</span></td>'
+      + '<td><span class="rt-scale rt-scale-b">' + b.parteB + ' kg</span></td>'
+      + '<td class="rt-qty">' + b.moldes + '</td>'
+      + '</tr>';
+  });
+  html += '</tbody></table></div>';
+  resultEl.innerHTML = html;
+}
+
+// ═══ SEÇÃO 3: SOBRA ═══════════════════════════════════════════════════════════
+function calcSobra() {
+  var sobra = parseFloat(document.getElementById('sobraQtd').value) || 0;
+  var resEl = document.getElementById('sobraResult');
+  if (sobra <= 0) { resEl.innerHTML = '<div class="sobra-result-empty">Informe a quantidade de sobra em gramas.</div>'; return; }
+
+  var MARGEM = 10;
+  var usavel = sobra - MARGEM;
+
+  var fits = [];
+  Object.keys(PACKER_WEIGHTS).forEach(function(key) {
+    var w = PACKER_WEIGHTS[key];
+    if (w <= usavel) fits.push({ key: key, nome: MODEL_NAMES[key], peso: w });
+  });
+
+  if (!fits.length) {
+    resEl.innerHTML = '<div class="sobra-result-empty">Nenhum packer cabe em ' + sobra + 'g (útil: ' + usavel + 'g após margem de ' + MARGEM + 'g).</div>';
+    return;
+  }
+
+  fits.sort(function(a, b){ return b.peso - a.peso; });
+
+  var rows = fits.map(function(f, i) {
+    var pA = round2g(f.peso / 2);
+    var pB = round2g(pA * 2);
+    var aproveitamento = Math.round(f.peso / usavel * 100);
+    var best = i === 0;
+    return '<tr' + (best ? ' style="background:#eefaf8"' : '') + '>'
+      + '<td><span class="pname">' + f.nome + '</span>' + (best ? ' <span style="font-size:10px;font-weight:700;color:#0e7c6e">← MELHOR</span>' : '') + '</td>'
+      + '<td class="mono" style="text-align:right">' + f.peso + 'g</td>'
+      + '<td style="text-align:right"><span class="rt-scale">' + (pA/1000).toFixed(3) + ' kg</span></td>'
+      + '<td style="text-align:right"><span class="rt-scale rt-scale-b">' + (pB/1000).toFixed(3) + ' kg</span></td>'
+      + '<td class="mono" style="text-align:right">' + aproveitamento + '%</td>'
+      + '</tr>';
+  }).join('');
+
+  resEl.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Sobra: <strong>' + sobra + 'g</strong> · Útil após margem de ' + MARGEM + 'g: <strong>' + usavel + 'g</strong> · ' + fits.length + ' opção(ões)</div>'
+    + '<div style="overflow-x:auto"><table class="rt"><thead><tr>'
+    + '<th>Packer (1 un)</th><th style="text-align:right">Peso</th>'
+    + '<th style="text-align:right">Parte <span style="font-size:15px;font-weight:900;color:#1a1a18">A</span> (até)</th>'
+    + '<th style="text-align:right">Parte <span style="font-size:15px;font-weight:900;color:#1a1a18">B</span> (até)</th>'
+    + '<th style="text-align:right">Aproveitamento</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+// ═══ SEÇÃO 4: EXCESSO VERTEBRA ════════════════════════════════════════════════
+function switchVTab(tab) {
+  ['mole','duro'].forEach(function(t) {
+    document.getElementById('vtab-'+t).classList.toggle('active', t===tab);
+    document.getElementById('vpanel-'+t).classList.toggle('active', t===tab);
+  });
+}
+
+function calcMole() {
+  var bMeta = parseFloat(document.getElementById('mole_b_meta').value) || 0;
+  var aMetaEl = document.getElementById('mole_a_meta');
+  if (bMeta > 0) { aMetaEl.value = round2g(bMeta * 1.5); } else { aMetaEl.value = ''; }
+  var aMeta = parseFloat(aMetaEl.value) || 0;
+  var aReal = parseFloat(document.getElementById('mole_a_real').value) || 0;
+  var errEl = document.getElementById('mole_err');
+  var resEl = document.getElementById('mole_result');
+
+  errEl.className = 'vcalc-error';
+  resEl.className = 'vcalc-result';
+
+  if (!bMeta || !aMeta || !aReal) return;
+
+  var aPureMeta = aMeta - bMeta;
+  if (aPureMeta <= 0) { errEl.textContent = 'Valores inválidos.'; errEl.className='vcalc-error show'; return; }
+
+  var aPureReal = aReal - bMeta;
+  if (aPureReal <= aPureMeta) {
+    errEl.textContent = 'A real não ultrapassou o previsto. Nenhum ajuste necessário.';
+    errEl.className = 'vcalc-error show'; return;
+  }
+
+  var excessA = aPureReal - aPureMeta;
+  var extraB = 2 * excessA;
+  var newBScale = round2g(aReal + extraB);
+
+  document.getElementById('mole_b_novo').textContent = newBScale.toFixed(0) + ' g';
+  document.getElementById('mole_excesso_a').textContent = '+' + excessA.toFixed(0) + ' g';
+  document.getElementById('mole_note').textContent =
+    'A balança atualmente marca ' + aReal.toFixed(0) + 'g. '
+    + 'Adicione mais ' + round2g(extraB).toFixed(0) + 'g de B - Fosco até a balança marcar ' + newBScale.toFixed(0) + 'g.';
+  resEl.className = 'vcalc-result show';
+}
+
+function calcDuro() {
+  var aMeta = parseFloat(document.getElementById('duro_a_meta').value) || 0;
+  var bMetaEl = document.getElementById('duro_b_meta');
+  if (aMeta > 0) { bMetaEl.value = round2g(aMeta * 1.5); } else { bMetaEl.value = ''; }
+  var bMeta = parseFloat(bMetaEl.value) || 0;
+  var bReal = parseFloat(document.getElementById('duro_b_real').value) || 0;
+  var errEl = document.getElementById('duro_err');
+  var resEl = document.getElementById('duro_result');
+
+  errEl.className = 'vcalc-error';
+  resEl.className = 'vcalc-result';
+
+  if (!aMeta || !bMeta || !bReal) return;
+
+  var bPureMeta = bMeta - aMeta;
+  if (bPureMeta <= 0) { errEl.textContent = 'Valores inválidos.'; errEl.className='vcalc-error show'; return; }
+
+  var bPureReal = bReal - aMeta;
+  if (bPureReal <= bPureMeta) {
+    errEl.textContent = 'B real não ultrapassou o previsto. Nenhum ajuste necessário.';
+    errEl.className = 'vcalc-error show'; return;
+  }
+
+  var excessB = bPureReal - bPureMeta;
+  var extraA = 2 * excessB;
+  var newAScale = round2g(bReal + extraA);
+
+  document.getElementById('duro_a_novo').textContent = newAScale.toFixed(0) + ' g';
+  document.getElementById('duro_excesso_b').textContent = '+' + excessB.toFixed(0) + ' g';
+  document.getElementById('duro_note').textContent =
+    'A balança atualmente marca ' + bReal.toFixed(0) + 'g. '
+    + 'Adicione mais ' + round2g(extraA).toFixed(0) + 'g de Parte A até a balança marcar ' + newAScale.toFixed(0) + 'g.';
+  resEl.className = 'vcalc-result show';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reposição de Estoque — Amorellie</title>
+<style>
+  :root{
+    --ink:#1d2025;
+    --paper:#f7f6f3;
+    --card:#ffffff;
+    --line:#e3e1db;
+    --accent:#0e6b63;
+    --accent-soft:#e2efed;
+    --danger:#b3261e;
+    --danger-soft:#fbe9e7;
+    --warn:#9a6b00;
+    --warn-soft:#fdf3dc;
+    --ok:#1d6f42;
+    --muted:#6e7178;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+  header{background:var(--ink);color:#f4f3ef;padding:26px 28px 22px}
+  header h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.4px}
+  header h1 span{color:#8fd4cc}
+  header p{margin:6px 0 0;color:#b9bcc2;font-size:13.5px;max-width:760px}
+  main{max-width:1180px;margin:0 auto;padding:24px 20px 80px}
+
+  /* ---- área de importação ---- */
+  .import-wrap{margin-bottom:24px}
+  .drop-zone{
+    display:block;width:100%;
+    border:2px dashed var(--line);background:var(--card);border-radius:14px;
+    padding:48px 24px 40px;text-align:center;cursor:pointer;
+    transition:border-color .15s,background .15s;position:relative;
+  }
+  .drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:var(--accent-soft)}
+  .drop-zone input{display:none}
+  .drop-icon{width:52px;height:52px;margin:0 auto 14px;background:var(--accent-soft);border-radius:50%;
+    display:flex;align-items:center;justify-content:center}
+  .drop-icon svg{display:block}
+  .drop-zone strong{font-size:17px;display:block;margin-bottom:6px}
+  .drop-zone .sub{color:var(--muted);font-size:13px}
+  .drop-zone .fmt{display:inline-block;margin-top:8px;background:var(--paper);border:1px solid var(--line);
+    border-radius:6px;padding:4px 10px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+
+  /* ---- instrução Bling ---- */
+  details.instrucoes{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:14px;overflow:hidden}
+  details.instrucoes>summary{
+    list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;
+    padding:13px 18px;user-select:none;font-size:14px;font-weight:600;
+  }
+  details.instrucoes>summary::-webkit-details-marker{display:none}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .chev-sm{width:8px;height:8px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;margin-left:auto;flex:none}
+  details.instrucoes[open]>summary .chev-sm{transform:rotate(45deg)}
+  .steps{padding:6px 18px 18px;display:flex;flex-direction:column;gap:10px}
+  .step{display:flex;gap:14px;align-items:flex-start;font-size:13.5px}
+  .step-n{min-width:26px;height:26px;border-radius:50%;background:var(--paper);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font:700 12px/1 inherit;color:var(--muted);flex:none;margin-top:1px}
+  .step-body{padding-top:3px}
+  .step-body code{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:2px 7px;font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .step-warn{margin-top:7px;background:var(--warn-soft);border-left:3px solid var(--warn);border-radius:5px;padding:8px 12px;font-size:12.5px;color:var(--warn)}
+  .step-warn::before{content:"⚠ "}
+
+  /* ---- toolbar ---- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:18px 0 8px}
+  .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:13px;color:var(--muted)}
+  .pill b{color:var(--ink)}
+  .pill input{width:60px;border:none;border-bottom:1.5px solid var(--accent);background:transparent;font:inherit;font-weight:700;color:var(--ink);text-align:center;outline:none}
+  .btn{appearance:none;border:none;border-radius:8px;padding:10px 18px;font:600 14px/1 inherit;cursor:pointer;background:var(--accent);color:#fff;letter-spacing:.2px}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{filter:none;border-color:var(--accent);color:var(--accent)}
+
+  /* ---- cards resumo ---- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 26px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .v{font:700 26px/1.1 inherit;font-variant-numeric:tabular-nums}
+  .card .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:4px}
+  .card.bad .v{color:var(--danger)}
+  .card.good .v{color:var(--accent)}
+
+  /* ---- seções ---- */
+  details.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+  details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:15px 18px;user-select:none}
+  details.sec>summary::-webkit-details-marker{display:none}
+  .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+  details[open]>summary .chev{transform:rotate(45deg)}
+  summary h2{margin:0;font-size:16px;font-weight:700}
+  summary .rule{font-size:12px;color:var(--muted)}
+  summary .count{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .tag{font:600 11.5px/1 inherit;padding:5px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--muted)}
+  .tag.bad{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+
+  /* toggle comprar/todos */
+  .toggle-view{display:flex;gap:0;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden;padding:10px 18px}
+  .toggle-view button{appearance:none;border:none;background:transparent;padding:6px 14px;font:600 12px/1 inherit;cursor:pointer;border-radius:6px;color:var(--muted);transition:background .12s,color .12s}
+  .toggle-view button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+  .tablewrap{overflow-x:auto;border-top:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{position:sticky;top:0;background:#fbfaf8;text-align:right;font:600 11px/1.2 inherit;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th:nth-child(2),td:nth-child(2){text-align:left}
+  td{padding:8px 12px;border-bottom:1px solid #efede8;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.sku{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  td.nome{white-space:normal;min-width:220px}
+  tr.low{background:var(--danger-soft)}
+  tr.low td.saldo{color:var(--danger);font-weight:700}
+  tr.neg{background:#fff3e0}
+  tr.neg td.saldo{color:#e65100;font-weight:700}
+  td.buy b{color:var(--accent)}
+  tr.low td.buy b{color:var(--danger)}
+  .badge{display:inline-block;font:700 10.5px/1 inherit;letter-spacing:.4px;padding:4px 8px;border-radius:5px;background:var(--danger);color:#fff;margin-left:8px;vertical-align:1px}
+  .badge.neg{background:#e65100}
+  .badge.alto{background:#37474f}
+  .note{padding:10px 18px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);background:#fbfaf8}
+  .empty-msg{padding:20px 18px;font-size:13.5px;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
+
+  /* vértebras */
+  .vert-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:14px 18px;border-top:1px solid var(--line);background:#fbfaf8}
+  .vert-info .card{padding:10px 14px}
+  .vert-info .v{font-size:20px}
+  .alert{margin:0 18px 14px;padding:12px 16px;border-radius:8px;font-size:13.5px}
+  .alert.buy{background:var(--danger-soft);color:var(--danger);font-weight:600}
+  .alert.ok{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .alert.warn{background:var(--warn-soft);color:var(--warn)}
+
+  .hidden{display:none}
+  .aviso-dup{margin:18px 0 0;padding:12px 16px;border-radius:8px;font-size:13px;background:var(--warn-soft);border-left:3px solid var(--warn);color:var(--warn)}
+  footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:12px}
+
+  /* botão PDF dentro do cabeçalho da seção */
+  .btn-pdf{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border-radius:7px;padding:6px 12px;font:600 12px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn-pdf:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-pdf svg{display:block}
+
+  /* cabeçalho que só aparece na impressão */
+  .print-head{display:none}
+
+  /* ============ IMPRESSÃO ============ */
+  @media print{
+    @page{margin:14mm 10mm}
+    body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    /* esconde tudo, mostra só a seção alvo */
+    body.print-mode header,
+    body.print-mode .toolbar,
+    body.print-mode .cards,
+    body.print-mode .aviso-dup,
+    body.print-mode #importArea,
+    body.print-mode footer{display:none !important}
+    body.print-mode details.sec{display:none !important}
+    body.print-mode details.sec.print-target{display:block !important;border:none;border-radius:0;margin:0;overflow:visible}
+    body.print-mode main{max-width:none;padding:0}
+    .print-target .btn-pdf,.print-target .chev,.print-target .toggle-view{display:none !important}
+    .print-target>summary{padding:0 0 10px;cursor:default}
+    .print-target .print-head{display:block;font-size:11.5px;color:#555;margin:0 0 12px;padding-bottom:10px;border-bottom:2px solid #1d2025}
+    .print-target .print-head b{color:#1d2025}
+    .print-target .tablewrap{overflow:visible;border-top:1px solid #ccc}
+    .print-target .vert-info{page-break-inside:avoid;break-inside:avoid}
+    .print-target .alert{page-break-inside:avoid;break-inside:avoid;margin:0 0 12px}
+    table{font-size:11px}
+    th{position:static;padding:6px 8px}
+    td{padding:5px 8px}
+    /* não cortar linha no meio + repetir cabeçalho da tabela em cada página */
+    tr{page-break-inside:avoid;break-inside:avoid}
+    thead{display:table-header-group}
+    tr.low{background:var(--danger-soft) !important}
+    tr.neg{background:#fff3e0 !important}
+    .badge{border:none}
+    .note{page-break-inside:avoid;break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reposição de Estoque <span>· Amorellie</span></h1>
+  <p>Importe o relatório de movimentação exportado do Bling (CSV). A página calcula a média de vendas por mês, os estoques mínimo e máximo de cada categoria e quanto comprar ou produzir.</p>
+</header>
+<main>
+  <div class="import-wrap" id="importArea">
+    <label class="drop-zone" id="drop">
+      <input type="file" id="file" accept=".csv,text/csv">
+      <div class="drop-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0e6b63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <strong>Arraste o arquivo aqui</strong>
+      <div class="sub">ou clique para selecionar · .csv do Bling</div>
+      <div class="fmt">Código; Produto; Saldo antes de…; Entradas; Valor; Saídas; Valor; Saldo em…</div>
+    </label>
+
+    <details class="instrucoes">
+      <summary>
+        <span class="dot"></span>
+        Como gerar o arquivo CSV no Bling
+        <span class="chev-sm"></span>
+      </summary>
+      <div class="steps">
+        <div class="step"><div class="step-n">1</div><div class="step-body">No Bling, acesse <b>Estoque → Ver relatórios de compras e estoque → Entradas e Saídas de Estoque</b></div></div>
+        <div class="step"><div class="step-n">2</div><div class="step-body">Em <b>Tipo de período</b>, selecione <code>De um período</code> e configure exatamente <b>6 meses</b> de intervalo</div></div>
+        <div class="step"><div class="step-n">3</div><div class="step-body">
+          <b>O último dia deve ser a data de hoje</b> — o saldo final desse dia é usado como estoque atual
+          <div class="step-warn">Se a data final não for hoje, o estoque atual estará desatualizado e os cálculos ficarão incorretos.</div>
+        </div></div>
+        <div class="step"><div class="step-n">4</div><div class="step-body">Em <b>Filtrar depósito</b>, selecione <code>Geral</code></div></div>
+        <div class="step"><div class="step-n">5</div><div class="step-body">
+          Em <b>Filtrar tags</b>, remova a seleção <b>somente</b> destes itens:
+          <code>NFPack</code> <code>NFprodutos</code> <code>incluir produtos sem classificação</code>
+          — o restante, não altere nada
+        </div></div>
+        <div class="step"><div class="step-n">6</div><div class="step-body">
+          <b>Desmarque</b> a opção <code>Considerar transferências de estoque</code>
+          <div class="step-warn">Se essa opção estiver marcada, os dados de entradas e saídas ficarão incorretos.</div>
+        </div></div>
+        <div class="step"><div class="step-n">7</div><div class="step-body">Clique em <b>Visualizar</b> para gerar o relatório</div></div>
+        <div class="step"><div class="step-n">8</div><div class="step-body">Clique em <b>Exportar CSV</b> e salve o arquivo</div></div>
+        <div class="step"><div class="step-n">9</div><div class="step-body">Arraste ou selecione o arquivo CSV exportado no campo acima</div></div>
+      </div>
+    </details>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="aviso-dup hidden" id="avisoDup"></div>
+    <div class="toolbar">
+      <button class="btn ghost" id="btnVoltar" title="Voltar para importar outra planilha">← Importar outra planilha</button>
+      <span class="pill">Arquivo: <b id="fname">—</b></span>
+      <span class="pill">Período: <b id="periodo">—</b></span>
+      <span class="pill">Dias do período: <input type="number" id="dias" min="1" step="1"> </span>
+      <button class="btn" id="exportTxt">Exportar lista de compras (TXT) — Amorellie</button>
+    </div>
+    <div class="cards" id="cards"></div>
+    <div id="secoes"></div>
+  </div>
+</main>
+<footer id="rodape"></footer>
+
+<script>
+/* ================= CATÁLOGO ================= */
+const TAM = (skus, base, tamanhos) => skus.map((s,i)=>({sku:s, nome:base+" Tamanho:"+tamanhos[i]}));
+const T16 = ["A1","A2","B1","B2","C1","C2","D1","D2","E1","E2","F1","F2","H1","H2","K1","K2"];
+const T14 = T16.slice(0,14);
+const TP7 = ["PP","P","M","G","GG","EG","EGG"];
+const TP6 = ["P","M","G","GG","EG","EGG"];
+const TC4 = ["P","M","G","GG"];
+const TT7 = ["34 EPP","36 PP","38 P","40 e 42 M","44 e 46 G","48 e 50 GG","52 e 54 EG"];
+const P = n => "789116"+n;
+const Q = n => "764460"+n;
+
+const AMORELLIE = [].concat(
+  TAM(["081089","081096","081102","081119","081126","081133","081140","081157","081164","081171","081188","081195","081201","081218","081225","081232"].map(P),"Binder Faixa 15cm Preto",T16),
+  TAM(["081249","081256","081263","081270","081287","081294","081300","081317","081324","081331","081348","081355","081362","081379","081386","081393"].map(P),"Binder Faixa 15cm Bege",T16),
+  TAM(["081409","081416","081423","081430","081447","081454","081461","081478","081485","081492","081508","081515","081522","081539","081546","081553"].map(P),"Binder Faixa 15cm Branco",T16),
+  TAM(["074998","084981","084974","084967","084950","084943","084936","084929","084912","084905","084899","084882","084875","084868","084851","084844"].map(P),"Binder Faixa 19cm Preto",T16),
+  TAM(["084837","084820","084813","084806","084790","084783","084776","084769","084752","084745","084738","084721","084714","084707","084691","084684"].map(P),"Binder Faixa 19cm Bege",T16),
+  TAM(["081720","081737","081744","081751","081768","081775","081782","081799","081805","081812","081829","081836","081843","081850"].map(P),"Binder Faixa 10cm Bege",T14),
+  TAM(["080761","080778","080785","080792","080808","080815","080822","080839","080846","080853","080860","080877","080884","080891","080907","080914"].map(P),"Binder com Alca 19cm Preto",T16),
+  TAM(["080921","080938","080945","080952","080969","080976","080983","080990","081003","081010","081027","081034","081041","081058","081065","081072"].map(P),"Binder com Alca 19cm Bege",T16),
+  TAM(["081881","081898","081904","081911","081928","081935","081942","081959","081966","081973","081980","081997","082000","082017","082024","082031"].map(P),"Binder Faixa 23cm Preto",T16),
+  TAM(["082048","082055","082062","082079","082086","082093","082109","082116","082123","082130","082147","082154","082161","082178","082185","082192"].map(P),"Binder Faixa 23cm Bege",T16),
+  TAM(["084400","084417","084424","084431","084448","084455","084462","084479","084486","084493","084509","084516","084523","084530","084547","084554"].map(P),"Binder Colete 16cm Preto",T16),
+  TAM(["931143","931150","931167","931174","931181","931198","931204","931211","931228","931235","931242","931259","931266","931273","931280","931297"].map(Q),"Binder Colete 16cm - Bege",T16),
+  TAM(["931549","931556","931563","931570","931587","931594","931600","931617","931624","931631","931648","931655","931662","931679","931686","931693"].map(Q),"Binder com Alça 23cm Preto",T16),
+  TAM(["082697","082703","082710","082727","082734","082741"].map(P),"Cinta Reforcada Preta",TP6),
+  TAM(["082758","082765","082772","082789","082796","082802"].map(P),"Cinta Reforcada Bege",TP6),
+  TAM(["084011","084028","084035","084042","084059","084066"].map(P),"Cinta NiceT Preta",TP6),
+  TAM(["930689","930696","930702","930719","930726","930733"].map(Q),"Cinta NiceT Bege",TP6),
+  TAM(["082864","082871","082888","082895","082901","082918","082925"].map(P),"Cinta Boxer Preta",TP7),
+  TAM(["082932","082949","082956","082963","082970","082987","082994"].map(P),"Cinta Boxer Bege",TP7),
+  TAM(["083656","083663","083670","083687","083694","083700","083717"].map(P),"Cinta Strap Azul Marinho",TP7),
+  TAM(["082819","082826","082833","082840","082857","084998"].map(P),"Cinta Basica Preta",TP6),
+  TAM(["932287","932294","932300","932317","932324","932331","932348"].map(Q),"Cinta Strap Preta",TP7),
+  TAM(["082277","082284","082291","082307","082314","082321","082338"].map(P),"Cueca para Packer Preta",TP7),
+  TAM(["082413","082420","082437","082444","082451","082468","082475"].map(P),"Cueca para Packer Cinza Mescla",TP7),
+  TAM(["083878","083885","083892","083908","083915","083922","083939"].map(P),"Cueca para Packer Preta Lisa Box",TP7),
+  TAM(["083809","083816","083823","083830","083847","083854","083861"].map(P),"Cueca para Packer Cinza Lisa Box",TP7),
+  TAM(["083373","083380","083397","083403","083410","083427","083434"].map(P),"Cueca para Packer Rosa",TP7),
+  TAM(["083946","083953","083960","083977","083984","083991","084004"].map(P),"Cueca para Packer Bordo",TP7),
+  TAM(["083724","083731","083748","083755","083762","083779","083786"].map(P),"Cueca para Packer Mescla Escura",TP7),
+  TAM(["082345","082352","082369","082376","082383","082390","082406"].map(P),"Cueca para Packer Branca",TP7),
+  TAM(["082208","082215","082222","082239","082246","082253","082260"].map(P),"Cueca para Packer Azul Marinho",TP7),
+  TAM(["082482","082499","082505","082512","082529","082536","082543"].map(P),"Cueca para Packer Camuflada",TP7),
+  TAM(["083304","083311","083328","083335","083342","083359","083366"].map(P),"Cueca Boxer Abert Lateral Preta",TP7),
+  TAM(["083144","083151","083168","083175","083182","083199","083205"].map(P),"Cueca Slip Abert Lateral Preta",TP7),
+  TAM(["083441","083458","083465","083472","083489","083496","083502"].map(P),"Cueca para Packer Slip Azul Marinho",TP7),
+  TAM(["083212","083229","083236","083243","083250","083267","083274"].map(P),"Cueca para Packer Slip Vermelha",TP7),
+  TAM(["082550","082567","082574","082581","082598","082604","082611"].map(P),"Cueca com Volume Preta",TP7),
+  TAM(["084325","084332","084349","084356","084363","084370","084387"].map(P),"Cueca com Botao King Preta",TP7),
+  TAM(["083588","083595","083601","083618","083625","083632","083649"].map(P),"Cueca Microfibra Preta",TP7),
+  TAM(["083519","083526","083533","083540","083557","083564","083571"].map(P),"Cueca Microfibra Vermelha",TP7),
+  TAM(["931303","931310","931327","931334","931341","931358","931365"].map(Q),"Cueca TransT Preta",TT7),
+  TAM(["931372","931389","931396","931402","931419","931426","931433"].map(Q),"Cueca TransT Branca",TT7),
+  TAM(["931440","931457","931464","931471","931488","931495","931501"].map(Q),"Cueca TransT Azul Marinho",TT7),
+  TAM(["931709","931716","931723","931730","931747","931754","931761"].map(Q),"Cueca TransT Mescla Escuro",TT7),
+  TAM(["931983","931990","932003","932010","932027","932034","932041"].map(Q),"Cueca TransT Poliamida Preta",TT7),
+  TAM(["932065","932072","932089","932096","932102","932119","932126"].map(Q),"Cueca TransT Poliamida Bordo",TT7),
+  TAM(["084257","084264","084271","084288","084295","084301","084318"].map(P),"Cueca Absorvente para Packer",TP7),
+  TAM(["082628","082635","082642","082659","082666","082673","082680"].map(P),"Sunga para Packer Preta",TP7),
+  TAM(["932881","932898","932904","932911","932928","932935","932942"].map(Q),"Cueca com Bolsinho Preta",TP7),
+  TAM(["932959","932966","932973","932980","932997","933000","933017"].map(Q),"Cueca com Bolsinho Branca",TP7),
+  TAM(["084127","084134","084141","084158"].map(P),"Calcinha Aquendar Preta",TC4),
+  TAM(["084561","084578","084585","084592"].map(P),"Calcinha Aquendar Satim",TC4),
+  TAM(["084172","084189","084196","084202"].map(P),"Calcinha Aquendar Bordo",TC4),
+  TAM(["084219","084226","084233","084240"].map(P),"Calcinha Aquendar Perola",TC4)
+);
+
+const OUTROS = [
+  ["789116083793","Volume BlackT"],["789116084394","Bolsa King"],
+  ["712123637","Embalagem de cueca 15cm"],["712123638","Embalagem 23cm"],
+  ["7898945746373","Shampoo Bomba (Barba Forte) 250ml"],["7898945746656","Tônico Atomic (Barba Forte)"],
+  ["7899702305178","Semen Lub Tradicional - Gel Lubrificante 100g (Adao e Eva)"],
+  ["7899702311728","Semen Lub Morango - Gel Lubrificante 100g (Adao e Eva)"],
+  ["7898744720802","Semen Artificial Baunilha - 100ml (Adao e Eva)"],
+  ["7899702310295","Lubrificante Menta 200g (Chillies)"],
+  ["789970309978","Lubrificante Algodão Doce e Chiclete 200g (Chillies)"],
+  ["7896733601477","Lubrificante Neutro 15ml (Chillies)"],
+  ["7908484001151","Jatos Ingula Black Ice 15ml (ForSexy)"],
+  ["7908484001540","Splash lubrificante siliconado 30ml (ForSexy)"],
+  ["7908484002370","AhNow Arraso 18g (ForSexy)"],
+  ["7908484002004","50 Tons Gel 18g (ForSexy)"],
+  ["7908484000918","Skenta Sfria Gel 18g (ForSexy)"],
+  ["7898079005728","Lenço Umidecido 20un - Prudence"],
+  ["7898495418034","Talco Mentolado para CyberSkin - 30g (Adao e Eva)"],
+  ["7898450812921","Love Cleaner - Higienizador de Sex Toys 100ml (Adao e Eva)"],
+  ["7898079003021","Preservativo Prudence Classico"],
+  ["7898079000440","Preservativo Prudence Super Texturizado"],
+  ["7898079000068","Lubrificante Prudence"],
+  ["764460930504","Estojo"],["9788554543440","Livro"],
+  ["712123636","Embalagem Packer Pequena"],["712123635","Embalagem Packer Grande"],
+  ["CX0","Caixa 0"],["CX1","Caixa 1"],["CX2","Caixa 2"],["CX3","Caixa 3"],
+  ["CX4KIT","Caixa 4 (KIT)"],["CX6","Caixa 6"],["CX7","Caixa 7"],["CX11","Caixa 11"],
+  ["BDJKIT","CX Bandeja Kit"]
+].map(([sku,nome])=>({sku,nome}));
+
+const IMPORTADOS = [
+  ["764460930405","Pump P"],["764460930412","Pump M"],["764460930429","Pump G"],
+  ["764460930764","Vibra-Packer"],["764460932355","Algema"],["764460939972","PocketPee Urinário"],
+  ["789116084165","Bandeira Trans"],["764460930597","Bandeira LGBTQI"],
+  ["764460930481","Bandeira Genderqueer"],["764460930474","Bandeira Assexual"],
+  ["764460930436","Bandeira Pansexual"],["764460930467","Bandeira Intersexo"],
+  ["764460930450","Bandeira Não Binarie"],["764460930443","Bandeira Bissexual"],
+  ["764460930566","Toalha LGBT"],["764460930580","Toalha LGBT Camuflada"],
+  ["764460930573","Toalha Trans"],["764460930559","Toalha Trans Camuflada"],
+  ["764460931068","Tape 5cm A"],["764460931075","Tape 5cm B"],["764460931082","Tape 5cm C"],
+  ["764460931099","Tape 5cm Preto"],["764460931105","Tape 10cm A"],["764460931112","Tape 10cm B"],
+  ["764460931129","Tape 10cm C"],["764460931136","Tape 10cm Preto"]
+].map(([sku,nome])=>({sku,nome}));
+
+const ROLO_SKU = "123456789999";
+const VERTEBRAS = [
+  {sku:"764460930399",nome:"Vertebra Articulada Allday",pinos:4},
+  {sku:"764460930788",nome:"Vertebra Articulada Mr Flex",pinos:6},
+  {sku:"764460931518",nome:"Vertebra Articulada Trex",pinos:8},
+  {sku:"764460931525",nome:"Vertebra Articulada Mr Long",pinos:9},
+  {sku:"764460931532",nome:"Vertebra Articulada BMonster",pinos:11},
+  {sku:"764460932690",nome:"Vertebra Articulada MrClone",pinos:5},
+  {sku:"764460933512",nome:"Vertebra Articulada TKard",pinos:8}
+];
+
+const KG_POR_PINO = 0.00178;
+const M_POR_PINO  = 0.015;
+const LIMITE_COMPRA_METROS = 320;
+
+const CATEGORIAS = [
+  {id:"amorellie", titulo:"Amorellie",  minDias:60,  maxDias:120, itens:AMORELLIE},
+  {id:"outros",    titulo:"Outros",     minDias:90,  maxDias:150, itens:OUTROS},
+  {id:"importados",titulo:"Importados", minDias:240, maxDias:360, itens:IMPORTADOS},
+  {id:"vertebras", titulo:"Vértebras",  minDias:120, maxDias:300, itens:VERTEBRAS}
+];
+
+/* ================= PARSER ================= */
+function parseCSV(text){
+  const rows=[]; let row=[], field="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c=='"'){ if(text[i+1]=='"'){field+='"';i++;} else q=false; }
+      else field+=c;
+    }else{
+      if(c=='"') q=true;
+      else if(c==';'){ row.push(field); field=""; }
+      else if(c=='\n'){ row.push(field); rows.push(row); row=[]; field=""; }
+      else if(c!='\r') field+=c;
+    }
+  }
+  if(field!==""||row.length){ row.push(field); rows.push(row); }
+  return rows.filter(r=>r.length>1);
+}
+const num = s => { if(s==null) return 0; const n=parseFloat(String(s).trim().replace(/\./g,"").replace(",",".")); return isNaN(n)?0:n; };
+const dataBR = s => { const m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(s||""); return m? new Date(+m[3],+m[2]-1,+m[1]) : null; };
+
+function lerRelatorio(text){
+  const rows = parseCSV(text);
+  const head = rows[0]||[];
+  const d1 = dataBR(head[2]);
+  const d2 = dataBR(head[7]) || dataBR(head.join(" "));
+  let dias = (d1&&d2)? Math.round((d2-d1)/86400000)+1 : 30;
+  if(dias<1) dias=30;
+  const mapa = new Map();
+  const duplicados = new Set();
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i];
+    const sku=(r[0]||"").trim();
+    if(!sku || /^totais/i.test(sku)) continue;
+    const saidas=num(r[5]), saldo=num(r[7]);
+    if(mapa.has(sku)){
+      // SKU repetido (ex.: relatório separado por depósito) — soma os valores
+      const ex = mapa.get(sku);
+      ex.saidas += saidas;
+      ex.saldo  += saldo;
+      duplicados.add(sku);
+    } else {
+      mapa.set(sku,{ sku, nomeCsv:(r[1]||"").trim(), saidas, saldo });
+    }
+  }
+  return { mapa, dias, duplicados:[...duplicados],
+    inicio: d1? d1.toLocaleDateString("pt-BR"):"?",
+    fim:    d2? d2.toLocaleDateString("pt-BR"):"?" };
+}
+
+function calcular(mapa, dias){
+  const out = { categorias:[], totItens:0, totAbaixo:0, totComprar:0, totNeg:0, faltantes:[] };
+  for(const cat of CATEGORIAS){
+    const linhas=[];
+    for(const item of cat.itens){
+      const reg = mapa.get(item.sku);
+      if(!reg){ out.faltantes.push(item.sku); continue; }
+      const vDia = reg.saidas / dias;
+      const min  = Math.ceil(vDia * cat.minDias);
+      const max  = Math.ceil(vDia * cat.maxDias);
+      const comprar = Math.max(0, max - reg.saldo);
+      const abaixo  = reg.saldo < min;
+      const negativo = reg.saldo < 0;
+      // dias de cobertura do saldo atual; sem vendas e com saldo positivo = infinito
+      const cobertura = vDia>0 ? reg.saldo/vDia : (reg.saldo>0 ? Infinity : 0);
+      const estoqueAlto = cobertura > 730;
+      linhas.push({ ...item, saidas:reg.saidas, saldo:reg.saldo,
+        vendasMes: vDia*30, min, max, comprar, abaixo, negativo, cobertura, estoqueAlto });
+      out.totItens++;
+      if(abaixo) out.totAbaixo++;
+      if(negativo) out.totNeg++;
+      if(cat.id!=="vertebras") out.totComprar += comprar;
+    }
+    const c = { ...cat, linhas };
+    if(cat.id==="vertebras"){
+      const rolo = mapa.get(ROLO_SKU);
+      c.rolo = rolo ? {kg: rolo.saldo} : null;
+      c.plano = planoVertebras(linhas, rolo? rolo.saldo : 0);
+    }
+    out.categorias.push(c);
+  }
+  return out;
+}
+
+function planoVertebras(linhas, kgRolo){
+  const pinosDisp = Math.floor(kgRolo / KG_POR_PINO);
+  let pinos = pinosDisp;
+  const its = linhas.map(l=>({ ...l, produzir:0, vDia: l.vendasMes/30 }));
+  const cobertura = it => it.vDia>0 ? (it.saldo+it.produzir)/it.vDia : Infinity;
+  const fase = alvoCampo => {
+    while(true){
+      let melhor=null;
+      for(const it of its){
+        if(it.saldo + it.produzir >= it[alvoCampo]) continue;
+        if(it.pinos > pinos) continue;
+        if(!melhor || cobertura(it) < cobertura(melhor)) melhor=it;
+      }
+      if(!melhor) break;
+      melhor.produzir++; pinos -= melhor.pinos;
+    }
+  };
+  fase("min"); fase("max");
+  let pinosFaltam = 0;
+  for(const it of its){
+    const falta = Math.max(0, it.max - it.saldo - it.produzir);
+    it.faltaMax = falta;
+    pinosFaltam += falta * it.pinos;
+  }
+  const metros = pinosFaltam * M_POR_PINO;
+  return {
+    pinosDisp, pinosUsados: pinosDisp - pinos, pinosSobram: pinos,
+    itens: its, pinosFaltam, metrosFaltam: metros,
+    kgFaltam: pinosFaltam * KG_POR_PINO,
+    comprar: metros > LIMITE_COMPRA_METROS
+  };
+}
+
+function quebraNome(nome){
+  const m = nome.split(/\s*-?\s*Tamanho:?\s*/i);
+  return { base: m[0].trim().replace(/\s*-\s*$/,""), tam: (m[1]||"").trim() };
+}
+function gerarTxtAmorellie(linhas){
+  const grupos = new Map();
+  for(const l of linhas){
+    if(l.comprar<=0) continue;
+    const {base,tam} = quebraNome(l.nome);
+    if(!grupos.has(base)) grupos.set(base,[]);
+    grupos.get(base).push({tam: tam||l.nome, qtd:l.comprar, abaixo:l.abaixo});
+  }
+  const blocos=[];
+  for(const [base,its] of grupos){
+    blocos.push(base+"\n"+its.map(i=>(i.abaixo?"*":"")+i.tam+": "+i.qtd).join("\n"));
+  }
+  return blocos.join("\n\n")+"\n";
+}
+
+/* ================= UI ================= */
+if (typeof document !== "undefined") {
+  const $=s=>document.querySelector(s);
+  const fmt=(n,d=0)=>n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+  let estado=null;
+  // estado de filtro por seção: 'comprar' | 'todos'
+  const filtroView = {};
+  // estado aberto/fechado por seção (para não minimizar ao trocar o filtro)
+  const secOpen = {};
+
+  function processa(text,nomeArq){
+    const rel = lerRelatorio(text);
+    estado = { rel, nomeArq };
+    // ao importar nova planilha, todas as seções voltam fechadas
+    for(const k of Object.keys(secOpen)) delete secOpen[k];
+    $("#fname").textContent = nomeArq;
+    $("#periodo").textContent = rel.inicio+" → "+rel.fim;
+    $("#dias").value = rel.dias;
+    const avisoDup = document.getElementById("avisoDup");
+    if(rel.duplicados.length){
+      avisoDup.classList.remove("hidden");
+      avisoDup.innerHTML = "⚠ <b>"+rel.duplicados.length+" SKU(s) apareceram em mais de uma linha no relatório</b> (provavelmente o relatório está separado por depósito). Os valores foram somados, mas confira no Bling se o filtro de depósito está em <b>Geral</b>. SKUs: "+rel.duplicados.slice(0,15).join(", ")+(rel.duplicados.length>15?"…":"");
+    } else {
+      avisoDup.classList.add("hidden");
+      avisoDup.innerHTML="";
+    }
+    render();
+    $("#app").classList.remove("hidden");
+    $("#importArea").classList.add("hidden");   // sai da tela inicial
+    window.scrollTo({top:0});
+  }
+
+  function render(){
+    const dias = Math.max(1, parseInt($("#dias").value)||estado.rel.dias);
+    const res = calcular(estado.rel.mapa, dias);
+    estado.res = res;
+
+    let negCard = res.totNeg
+      ? `<div class="card bad"><div class="v">${fmt(res.totNeg)}</div><div class="l">saldo negativo ⚠</div></div>`
+      : "";
+    $("#cards").innerHTML = `
+      <div class="card"><div class="v">${fmt(res.totItens)}</div><div class="l">itens monitorados</div></div>
+      <div class="card ${res.totAbaixo? "bad":""}"><div class="v">${fmt(res.totAbaixo)}</div><div class="l">abaixo do mínimo</div></div>
+      <div class="card good"><div class="v">${fmt(res.totComprar)}</div><div class="l">unid. a comprar (exceto vértebras)</div></div>
+      <div class="card"><div class="v">${fmt(dias)}</div><div class="l">dias no período</div></div>
+      ${negCard}`;
+
+    const root=$("#secoes"); root.innerHTML="";
+    for(const cat of res.categorias){
+      if(!filtroView[cat.id]) filtroView[cat.id]='comprar'; // padrão: só quem precisa comprar
+      root.appendChild(cat.id==="vertebras" ? secVertebras(cat) : secPadrao(cat));
+    }
+    $("#rodape").textContent = res.faltantes.length
+      ? res.faltantes.length+" SKU(s) do catálogo não apareceram na planilha e foram ignorados."
+      : "";
+    bindToggle();
+  }
+
+  const NOME_VIEW = {comprar:"Comprar", todos:"Todos os itens", alto:"Estoque Alto +24 meses"};
+  function btnPdfHtml(){
+    return `<button type="button" class="btn-pdf" title="Imprimir / salvar em PDF só esta seção">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      PDF
+    </button>`;
+  }
+  function printHeadHtml(cat, viewVert){
+    const view = filtroView[cat.id]||'comprar';
+    const nomeView = cat.id==="vertebras" && view==="comprar" ? "Produzir" : (NOME_VIEW[view]||view);
+    const dias = $("#dias").value;
+    return `<div class="print-head">
+      <b>Reposição de Estoque · Amorellie — ${cat.titulo}</b> (filtro: ${nomeView})<br>
+      Planilha: ${estado? estado.nomeArq:""} &nbsp;·&nbsp; Período: ${estado? estado.rel.inicio+" → "+estado.rel.fim:""} (${dias} dias)
+      &nbsp;·&nbsp; Regra: mín ${cat.minDias}d / máx ${cat.maxDias}d
+      &nbsp;·&nbsp; Gerado em ${new Date().toLocaleDateString("pt-BR")}
+    </div>`;
+  }
+
+  function bindToggle(){
+    document.querySelectorAll(".toggle-view button").forEach(btn=>{
+      btn.addEventListener("click",e=>{
+        e.preventDefault(); e.stopPropagation();
+        const catId = btn.closest("[data-cat]").dataset.cat;
+        secOpen[catId] = true;                 // mantém a seção aberta ao trocar o filtro
+        filtroView[catId] = btn.dataset.view;
+        render();
+      });
+    });
+  }
+
+  function rowsPadrao(linhas, catId){
+    const view = filtroView[catId]||'comprar';
+    let lista;
+    if(view==='comprar')      lista = linhas.filter(l=>l.comprar>0||l.negativo);
+    else if(view==='alto')    lista = linhas.filter(l=>l.estoqueAlto);
+    else                      lista = linhas;
+    if(!lista.length) return null;
+    return lista.map(l=>{
+      const cls = l.negativo ? "neg" : (l.abaixo ? "low" : "");
+      const badgeNeg = l.negativo ? `<span class="badge neg">VERIFICAR ESTOQUE</span>` : "";
+      const badgeMin = l.abaixo && !l.negativo ? `<span class="badge">ABAIXO DO MÍNIMO</span>` : "";
+      const badgeAlto = view==='alto' ? `<span class="badge alto">${l.cobertura===Infinity ? "SEM VENDAS" : "~"+fmt(l.cobertura)+" DIAS"}</span>` : "";
+      return `<tr class="${cls}">
+        <td class="sku">${l.sku}</td>
+        <td class="nome">${l.nome}${badgeMin}${badgeNeg}${badgeAlto}</td>
+        <td>${fmt(l.saidas)}</td>
+        <td>${fmt(l.vendasMes,1)}</td>
+        <td>${fmt(l.min)}</td>
+        <td>${fmt(l.max)}</td>
+        <td class="saldo">${fmt(l.saldo)}</td>
+        <td class="buy">${l.comprar>0? "<b>"+fmt(l.comprar)+"</b>":"—"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function secPadrao(cat){
+    const abaixo = cat.linhas.filter(l=>l.abaixo).length;
+    const negativo = cat.linhas.filter(l=>l.negativo).length;
+    const comprarCount = cat.linhas.filter(l=>l.comprar>0).length;
+    const altoCount = cat.linhas.filter(l=>l.estoqueAlto).length;
+    const view = filtroView[cat.id]||'comprar';
+    const rows = rowsPadrao(cat.linhas, cat.id);
+    const vazioMsg = view==='alto'
+      ? "Nenhum produto com estoque para mais de 24 meses."
+      : "✓ Todos os itens estão com estoque OK — nenhum precisa ser comprado.";
+    const d=document.createElement("details");
+    d.className="sec";
+    d.open = !!secOpen[cat.id];               // restaura o estado (padrão: fechada)
+    d.dataset.cat=cat.id;
+    d.addEventListener("toggle",()=>{ secOpen[cat.id]=d.open; });
+    d.innerHTML = `
+      <summary><span class="chev"></span>
+        <h2>${cat.titulo}</h2>
+        <span class="rule">mín ${cat.minDias}d · máx ${cat.maxDias}d</span>
+        <span class="count">
+          ${negativo? `<span class="tag bad">⚠ ${negativo} saldo negativo</span>`:""}
+          ${abaixo? `<span class="tag bad">${abaixo} abaixo do mínimo</span>`:""}
+          <span class="tag">${cat.linhas.length} itens</span>
+          ${btnPdfHtml()}
+        </span>
+      </summary>
+      ${printHeadHtml(cat)}
+      <div class="toggle-view">
+        <button data-view="comprar" class="${view==='comprar'?'active':''}">Comprar (${comprarCount})</button>
+        <button data-view="todos" class="${view==='todos'?'active':''}">Todos (${cat.linhas.length})</button>
+        <button data-view="alto" class="${view==='alto'?'active':''}">Estoque Alto +24 meses (${altoCount})</button>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>SKU</th><th>Produto</th><th>Saídas no período</th><th>Vendas/mês</th>
+        <th>Mín (${cat.minDias}d)</th><th>Máx (${cat.maxDias}d)</th><th>Saldo atual</th><th>Comprar</th></tr></thead>
+        <tbody>${rows||""}</tbody>
+      </table></div>
+      ${!rows? `<div class="empty-msg">${vazioMsg}</div>`:""} `;
+    return d;
+  }
+
+  function secVertebras(cat){
+    const p = cat.plano;
+    const abaixo = cat.linhas.filter(l=>l.abaixo).length;
+    const negativo = cat.linhas.filter(l=>l.negativo).length;
+    const view = filtroView[cat.id]||'comprar';
+    const d=document.createElement("details");
+    d.className="sec";
+    d.open = !!secOpen[cat.id];               // restaura o estado (padrão: fechada)
+    d.dataset.cat=cat.id;
+    d.addEventListener("toggle",()=>{ secOpen[cat.id]=d.open; });
+    let alerta;
+    if(!cat.rolo){
+      alerta = `<div class="alert warn">O Rolo de vértebra sem cortar (SKU ${ROLO_SKU}) não foi encontrado na planilha — cálculo feito com 0 pinos disponíveis.</div>`;
+    } else if(p.comprar){
+      alerta = `<div class="alert buy">COMPRAR rolo de vértebra: faltam <u>${fmt(p.metrosFaltam,1)} m</u> (${fmt(p.kgFaltam,2)} kg · ${fmt(p.pinosFaltam)} pinos) para atingir o estoque máximo de ${cat.maxDias} dias, mesmo produzindo tudo o que os pinos em estoque permitem.</div>`;
+    } else if(p.pinosFaltam>0){
+      alerta = `<div class="alert ok">Não é preciso comprar rolo: o que falta para o estoque máximo (${fmt(p.metrosFaltam,1)} m) está abaixo do limite de ${LIMITE_COMPRA_METROS} m.</div>`;
+    } else {
+      alerta = `<div class="alert ok">Os pinos em estoque cobrem todo o estoque máximo (${cat.maxDias} dias). Não é preciso comprar rolo.</div>`;
+    }
+    const comprarCount = p.itens.filter(l=>l.produzir>0).length;
+    const altoCount = p.itens.filter(l=>l.estoqueAlto).length;
+    let lista;
+    if(view==='comprar')   lista = p.itens.filter(l=>l.produzir>0||l.negativo);
+    else if(view==='alto') lista = p.itens.filter(l=>l.estoqueAlto);
+    else                   lista = p.itens;
+    const rows = lista.map(l=>{
+      const cls = l.negativo?"neg":(l.abaixo?"low":"");
+      const badgeNeg = l.negativo?`<span class="badge neg">VERIFICAR ESTOQUE</span>`:"";
+      const badgeMin = l.abaixo&&!l.negativo?`<span class="badge">ABAIXO DO MÍNIMO</span>`:"";
+      const badgeAlto = view==='alto' ? `<span class="badge alto">${l.cobertura===Infinity ? "SEM VENDAS" : "~"+fmt(l.cobertura)+" DIAS"}</span>` : "";
+      return `<tr class="${cls}">
+        <td class="sku">${l.sku}</td>
+        <td class="nome">${l.nome}${badgeMin}${badgeNeg}${badgeAlto}</td>
+        <td>${l.pinos}</td>
+        <td>${fmt(l.saidas)}</td>
+        <td>${fmt(l.vendasMes,1)}</td>
+        <td>${fmt(l.min)}</td>
+        <td>${fmt(l.max)}</td>
+        <td class="saldo">${fmt(l.saldo)}</td>
+        <td class="buy">${l.produzir>0?"<b>"+fmt(l.produzir)+"</b>":"—"}</td>
+        <td>${fmt(l.produzir*l.pinos)}</td>
+        <td>${l.faltaMax>0?fmt(l.faltaMax):"—"}</td>
+      </tr>`;
+    }).join("");
+    d.innerHTML = `
+      <summary><span class="chev"></span>
+        <h2>${cat.titulo}</h2>
+        <span class="rule">ideal ${cat.minDias}d · máx ${cat.maxDias}d</span>
+        <span class="count">
+          ${p.comprar? '<span class="tag bad">COMPRAR ROLO</span>':""}
+          ${negativo?`<span class="tag bad">⚠ ${negativo} saldo negativo`:""}
+          ${abaixo? `<span class="tag bad">${abaixo} abaixo do mínimo</span>`:""}
+          <span class="tag">${cat.linhas.length} itens</span>
+          ${btnPdfHtml()}
+        </span>
+      </summary>
+      ${printHeadHtml(cat)}
+      <div class="vert-info">
+        <div class="card"><div class="v">${cat.rolo? fmt(cat.rolo.kg,2)+" kg":"—"}</div><div class="l">rolo em estoque</div></div>
+        <div class="card"><div class="v">${fmt(p.pinosDisp)}</div><div class="l">pinos disponíveis</div></div>
+        <div class="card"><div class="v">${fmt(p.pinosUsados)}</div><div class="l">pinos usados no plano</div></div>
+        <div class="card"><div class="v">${fmt(p.pinosSobram)}</div><div class="l">pinos que sobram</div></div>
+      </div>
+      ${alerta}
+      <div class="toggle-view">
+        <button data-view="comprar" class="${view==='comprar'?'active':''}">Produzir (${comprarCount})</button>
+        <button data-view="todos" class="${view==='todos'?'active':''}">Todos (${cat.linhas.length})</button>
+        <button data-view="alto" class="${view==='alto'?'active':''}">Estoque Alto +24 meses (${altoCount})</button>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>SKU</th><th>Produto</th><th>Pinos/un</th><th>Saídas no período</th><th>Vendas/mês</th>
+        <th>Mín (${cat.minDias}d)</th><th>Máx (${cat.maxDias}d)</th><th>Saldo atual</th><th>Produzir</th><th>Pinos usados</th><th>Falta p/ máx</th></tr></thead>
+        <tbody>${rows||""}</tbody>
+      </table></div>
+      ${!rows?`<div class="empty-msg">${view==='alto' ? "Nenhuma vértebra com estoque para mais de 24 meses." : "✓ Nenhuma vértebra precisa ser produzida com os pinos disponíveis."}</div>`:""}
+      <div class="note">Produzir = unidades a montar com os pinos do rolo em estoque, levando todas as vértebras primeiro ao mínimo (${cat.minDias} dias) e depois ao máximo (${cat.maxDias} dias), priorizando as que têm menos dias de cobertura. 1 pino = 1,5 cm = ${KG_POR_PINO} kg.</div>`;
+    return d;
+  }
+
+  /* eventos */
+  const drop=$("#drop"), file=$("#file");
+  file.addEventListener("change",()=>file.files[0]&&leArquivo(file.files[0]));
+  ;["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+  ;["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+  drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) leArquivo(f); });
+  function leArquivo(f){
+    const r=new FileReader();
+    r.onload=()=>processa(r.result,f.name);
+    r.readAsText(f,"utf-8");
+  }
+  /* ---- imprimir/PDF de uma seção ---- */
+  function imprimirSecao(sec){
+    const catId = sec.dataset.cat;
+    sec.open = true;
+    if(catId) secOpen[catId] = true;            // mantém aberta depois da impressão
+    document.body.classList.add("print-mode");
+    sec.classList.add("print-target");
+    const limpar = ()=>{
+      document.body.classList.remove("print-mode");
+      sec.classList.remove("print-target");
+      window.removeEventListener("afterprint", limpar);
+    };
+    window.addEventListener("afterprint", limpar);
+    setTimeout(()=>window.print(), 50);
+    setTimeout(limpar, 3000);                   // segurança caso afterprint não dispare
+  }
+  document.addEventListener("click",e=>{
+    const btn = e.target.closest(".btn-pdf");
+    if(!btn) return;
+    e.preventDefault(); e.stopPropagation();    // não deixa o clique minimizar a seção
+    const sec = btn.closest("details.sec");
+    if(sec) imprimirSecao(sec);
+  });
+
+  document.addEventListener("input",e=>{ if(e.target.id==="dias"&&estado) render(); });
+  document.addEventListener("click",e=>{
+    if(e.target.id==="btnVoltar"){
+      $("#app").classList.add("hidden");
+      $("#importArea").classList.remove("hidden");
+      file.value = "";                          // permite reimportar o mesmo arquivo
+      window.scrollTo({top:0});
+      return;
+    }
+    if(e.target.id==="exportTxt"&&estado&&estado.res){
+      const amor = estado.res.categorias.find(c=>c.id==="amorellie");
+      const txt = gerarTxtAmorellie(amor.linhas);
+      const blob=new Blob([txt],{type:"text/plain;charset=utf-8"});
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="lista-compras-amorellie.txt";
+      a.click(); URL.revokeObjectURL(a.href);
+    }
+  });
+}
+if (typeof module !== "undefined") module.exports = { parseCSV, lerRelatorio, calcular, gerarTxtAmorellie, planoVertebras };
+</script>
+</body>
+</html>
